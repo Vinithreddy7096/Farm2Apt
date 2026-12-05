@@ -1,0 +1,69 @@
+import os
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from django.core.exceptions import ImproperlyConfigured
+
+ENVIRONMENT = os.getenv("APP_ENV", "production")
+if ENVIRONMENT not in {"development", "test", "staging", "production"}:
+    raise ImproperlyConfigured("Invalid APP_ENV.")
+LOCAL = ENVIRONMENT in {"development", "test"}
+DEBUG = ENVIRONMENT == "development"
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
+    "local-development-key-not-for-deployed-environments" if LOCAL else ""
+)
+ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1" if LOCAL else "").split(",")
+CSRF_TRUSTED_ORIGINS = list(filter(None, os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")))
+CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
+if not LOCAL and (len(SECRET_KEY) < 50 or not any(ALLOWED_HOSTS) or "*" in ALLOWED_HOSTS):
+    raise ImproperlyConfigured("Set a strong secret key and explicit allowed hosts.")
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "rest_framework",
+    "accounts",
+]
+AUTH_USER_MODEL = "accounts.User"
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+]
+
+database_url = os.getenv("DATABASE_URL")
+if not database_url:
+    raise ImproperlyConfigured("Set the backend DATABASE_URL.")
+url = urlsplit(database_url)
+if url.scheme not in {"postgres", "postgresql"} or not url.hostname or not url.path.strip("/"):
+    raise ImproperlyConfigured("DATABASE_URL must identify a PostgreSQL database.")
+query = parse_qs(url.query)
+options = {key: query[key][-1] for key in ("sslmode", "sslrootcert", "options") if key in query}
+if not LOCAL and (options.get("sslmode") != "verify-full" or not options.get("sslrootcert")):
+    raise ImproperlyConfigured("Deployed databases require verify-full and sslrootcert.")
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.postgresql",
+    "NAME": unquote(url.path[1:]),
+    "USER": unquote(url.username or ""),
+    "PASSWORD": unquote(url.password or ""),
+    "HOST": url.hostname,
+    "PORT": url.port or 5432,
+    "OPTIONS": {**options, "connect_timeout": 3},
+}}
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if not LOCAL else None
+SECURE_SSL_REDIRECT = not LOCAL
+SESSION_COOKIE_SECURE = not LOCAL
+CSRF_COOKIE_SECURE = not LOCAL
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+USE_TZ = True
+TIME_ZONE = "Asia/Kolkata"
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+}
