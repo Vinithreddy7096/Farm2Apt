@@ -5,8 +5,13 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/:path*/",
+      "destination": "https://farm2apt-backend.onrender.com/api/:path*/"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://farm2apt-backend.onrender.com/api/:path*"
     }
   ]
 }
+
