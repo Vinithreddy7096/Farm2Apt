@@ -10,7 +10,7 @@ Status · Vercel frontend project linked. Django on Render and a dedicated Supab
 - Give the migration credential ownership of Django's schema objects. Give runtime schema usage, table privileges needed by the application and usage on needed sequences. It needs to read identity and groups, update last login, and create, read and delete sessions. It does not need DDL. Ensure search paths resolve the same schema for both roles.
 - Budget server connections by checking the project limit and reserving headroom for migrations and other clients. Start with a small Gunicorn worker count. Django defaults to closing database connections at request end.
 - On Render, point the Docker web service at `backend/Dockerfile` with build context `backend`. Bind Gunicorn to `0.0.0.0:$PORT`. Use `/api/v1/health/` for the health check. Set `DJANGO_ALLOWED_HOSTS` to the Render service hostname and `DJANGO_CSRF_TRUSTED_ORIGINS` to the exact Vercel HTTPS origin used by browsers.
-- On Vercel, use the `frontend/` project root. Set `RENDER_BACKEND_ORIGIN` to the Render HTTPS origin and redeploy. The Vercel rewrite forwards `/api/` to Render without changing the browser origin. Use the configured Vercel domain for session testing.
+- On Vercel, use the `frontend/` project root. The rewrite in `frontend/vercel.json` forwards `/api/` to the Render HTTPS origin without changing the browser origin. Use the configured Vercel domain for session testing.
 
 ## Release and rollback
 
