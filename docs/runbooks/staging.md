@@ -1,6 +1,6 @@
 # Staging release and smoke test
 
-Status · Provisioning pending. Record project reference, hosting environment, release revision, CI URL, migration timestamp and smoke evidence here when available.
+Status · Vercel frontend project linked. Django on Render and a dedicated Supabase staging database are pending. Record the release revision, CI URL, migration timestamp and smoke evidence here when available.
 
 ## Provisioning
 
@@ -9,13 +9,14 @@ Status · Provisioning pending. Record project reference, hosting environment, r
 - Set backend secrets `DATABASE_URL` for runtime, `MIGRATION_DATABASE_URL` for the isolated release job, and `DJANGO_SECRET_KEY` for Django. Set `APP_ENV=staging`, `DJANGO_ALLOWED_HOSTS` to the staging hostname and `DJANGO_CSRF_TRUSTED_ORIGINS` to the full HTTPS origin. Keep all database settings out of the frontend.
 - Give the migration credential ownership of Django's schema objects. Give runtime schema usage, table privileges needed by the application and usage on needed sequences. It needs to read identity and groups, update last login, and create, read and delete sessions. It does not need DDL. Ensure search paths resolve the same schema for both roles.
 - Budget server connections by checking the project limit and reserving headroom for migrations and other clients. Start with a small Gunicorn worker count. Django defaults to closing database connections at request end.
-- Deploy the frontend Dockerfile's `runtime` target. Put the frontend behind an HTTPS-only ingress that redirects HTTP. Keep the frontend container private to the ingress and the backend private to the frontend. The private service name must resolve as `web:8000`, and Nginx provides the HTTPS scheme when forwarding to Django.
+- On Render, point the Docker web service at `backend/Dockerfile` with build context `backend`. Bind Gunicorn to `0.0.0.0:$PORT`. Use `/api/v1/health/` for the health check. Set `DJANGO_ALLOWED_HOSTS` to the Render service hostname and `DJANGO_CSRF_TRUSTED_ORIGINS` to the exact Vercel HTTPS origin used by browsers.
+- On Vercel, use the `frontend/` project root. Set `RENDER_BACKEND_ORIGIN` to the Render HTTPS origin and redeploy. The Vercel rewrite forwards `/api/` to Render without changing the browser origin. Use the configured Vercel domain for session testing.
 
 ## Release and rollback
 
-Build the backend and frontend images for the same Git revision. In the release job, map the migration secret to `DATABASE_URL` for `python manage.py migrate --noinput`. Run `python manage.py check --deploy` with staging settings and review the result. Start the web image with the runtime database URL using its Gunicorn command. Publish the frontend through the configured ingress. Record platform-specific deployment and rollback commands when the hosting target is selected.
+In a separate release job or maintenance shell, map the migration secret to `DATABASE_URL` for `python manage.py migrate --noinput`. Run `python manage.py check --deploy` with staging settings and review the result. Deploy the same verified Git revision to Render with only the runtime database credential and to Vercel with only the backend origin. Record the Render deploy and Vercel deployment URLs after smoke passes.
 
-If smoke fails, capture the symptom and redeploy both previously verified images when compatible with the applied schema. Review Django migration reversibility and restoration options before any schema rollback.
+If smoke fails, capture the symptom, roll back Render to its last verified deployment, and promote the corresponding previously verified Vercel deployment when both are compatible with the applied schema. Review Django migration reversibility and restoration options before any schema rollback.
 
 ## Smoke evidence
 
