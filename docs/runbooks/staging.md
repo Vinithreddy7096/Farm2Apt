@@ -1,6 +1,6 @@
 # Staging release and smoke test
 
-Status · Vercel frontend project linked. Django on Render and a dedicated Supabase staging database are pending. Record the release revision, CI URL, migration timestamp and smoke evidence here when available.
+The [Vercel frontend](https://farm2apt.vercel.app) routes its API requests to the [Render backend](https://farm2apt-backend.onrender.com/api/v1/health/). The dedicated [Supabase staging project](https://supabase.com/dashboard/project/bgrzzkffpxeegrpqogcj) runs PostgreSQL 17 in Mumbai. Django owns the tables in the private `farm2apt` schema and uses separate migration and runtime database roles.
 
 ## Provisioning
 
@@ -9,7 +9,7 @@ Status · Vercel frontend project linked. Django on Render and a dedicated Supab
 - Set backend secrets `DATABASE_URL` for runtime, `MIGRATION_DATABASE_URL` for the isolated release job, and `DJANGO_SECRET_KEY` for Django. Set `APP_ENV=staging`, `DJANGO_ALLOWED_HOSTS` to the staging hostname and `DJANGO_CSRF_TRUSTED_ORIGINS` to the full HTTPS origin. Keep all database settings out of the frontend.
 - Give the migration credential ownership of Django's schema objects. Give runtime schema usage, table privileges needed by the application and usage on needed sequences. It needs to read identity and groups, update last login, and create, read and delete sessions. It does not need DDL. Ensure search paths resolve the same schema for both roles.
 - Budget server connections by checking the project limit and reserving headroom for migrations and other clients. Start with a small Gunicorn worker count. Django defaults to closing database connections at request end.
-- On Render, point the Docker web service at `backend/Dockerfile` with build context `backend`. Bind Gunicorn to `0.0.0.0:$PORT`. Use `/api/v1/health/` for the health check. Set `DJANGO_ALLOWED_HOSTS` to the Render service hostname and `DJANGO_CSRF_TRUSTED_ORIGINS` to the exact Vercel HTTPS origin used by browsers.
+- On Render, the Docker web service uses `backend/Dockerfile` with build context `backend`. Its image writes the CA certificate from `SUPABASE_CA_CERT_B64` and binds Gunicorn to `0.0.0.0:$PORT`. The readiness endpoint is `/api/v1/health/`. Set `DJANGO_ALLOWED_HOSTS` to the Render service hostname and `DJANGO_CSRF_TRUSTED_ORIGINS` to the exact Vercel HTTPS origin used by browsers.
 - On Vercel, use the `frontend/` project root. The rewrite in `frontend/vercel.json` forwards `/api/` to the Render HTTPS origin without changing the browser origin. Use the configured Vercel domain for session testing.
 
 ## Release and rollback
