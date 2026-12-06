@@ -1,5 +1,11 @@
+import time
+from unittest.mock import patch
+
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth.models import Group
+from django.test import override_settings
 from django.urls import path
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -78,6 +84,75 @@ def test_logout_invalidates_session(api, people):
     assert api.post("/api/v1/auth/logout/").status_code == 403
     assert api.post("/api/v1/auth/logout/", HTTP_X_CSRFTOKEN=csrf(api)).status_code == 204
     assert api.get("/api/v1/me/").status_code == 403
+
+
+def test_auth0_sign_in_creates_unassigned_account_without_linking_email(api, people, scopes):
+    existing = people["farmer"]
+    existing.email = "farmer@example.test"
+    existing.save(update_fields=["email"])
+    claims = {
+        "sub": "auth0|new-account",
+        "email": "farmer@example.test",
+        "email_verified": True,
+    }
+    token = csrf(api)
+    with patch("accounts.views.verify_auth0_access_token", return_value=claims):
+        response = api.post(
+            "/api/v1/auth/auth0/",
+            HTTP_AUTHORIZATION="Bearer test-access-token",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        assert response.status_code == 204
+        account_model = type(existing)
+        account = account_model.objects.get(auth0_sub=claims["sub"])
+        assert account.pk != existing.pk
+        assert account.email == claims["email"]
+        assert not account.has_usable_password()
+        assert api.get("/api/v1/me/").json() == {
+            "id": account.pk, "roles": [],
+            "scopes": {"apartment_ids": [], "supplier_ids": []},
+        }
+
+        assert api.post(
+            "/api/v1/auth/auth0/",
+            HTTP_AUTHORIZATION="Bearer test-access-token",
+            HTTP_X_CSRFTOKEN=csrf(api),
+        ).status_code == 204
+        assert account_model.objects.filter(auth0_sub=claims["sub"]).count() == 1
+    assert existing.auth0_sub is None
+
+
+def test_auth0_access_token_requires_expected_audience_and_issuer():
+    from accounts.views import verify_auth0_access_token
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    claims = {
+        "sub": "auth0|test-account",
+        "iss": "https://tenant.example.test/",
+        "aud": "https://farm.example.test/api",
+        "exp": int(time.time()) + 60,
+    }
+    valid_token = jwt.encode(claims, private_key, algorithm="RS256", headers={"kid": "test-key"})
+    wrong_audience = jwt.encode(
+        {**claims, "aud": "https://other.example.test/api"},
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "test-key"},
+    )
+    wrong_issuer = jwt.encode(
+        {**claims, "iss": "https://other.example.test/"},
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "test-key"},
+    )
+    with override_settings(AUTH0_DOMAIN="tenant.example.test", AUTH0_AUDIENCE=claims["aud"]):
+        with patch("accounts.views.PyJWKClient") as jwks:
+            jwks.return_value.get_signing_key_from_jwt.return_value.key = private_key.public_key()
+            assert verify_auth0_access_token(valid_token)["sub"] == claims["sub"]
+            with pytest.raises(jwt.InvalidAudienceError):
+                verify_auth0_access_token(wrong_audience)
+            with pytest.raises(jwt.InvalidIssuerError):
+                verify_auth0_access_token(wrong_issuer)
 
 
 def test_me_exposes_only_own_scopes(api, people, scopes):

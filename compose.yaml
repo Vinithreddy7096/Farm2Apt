@@ -21,6 +21,8 @@ services:
       APP_ENV: development
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
       SEED_PASSWORD: ${SEED_PASSWORD:-}
+      AUTH0_DOMAIN: ${VITE_AUTH0_DOMAIN:-}
+      AUTH0_AUDIENCE: ${VITE_AUTH0_AUDIENCE:-}
     depends_on:
       db:
         condition: service_healthy
@@ -28,8 +30,15 @@ services:
     build:
       context: frontend
       target: development
+      args:
+        VITE_AUTH0_DOMAIN: ${VITE_AUTH0_DOMAIN:-}
+        VITE_AUTH0_CLIENT_ID: ${VITE_AUTH0_CLIENT_ID:-}
+        VITE_AUTH0_AUDIENCE: ${VITE_AUTH0_AUDIENCE:-}
     environment:
       API_PROXY_TARGET: http://web:8000
+      VITE_AUTH0_DOMAIN: ${VITE_AUTH0_DOMAIN:-}
+      VITE_AUTH0_CLIENT_ID: ${VITE_AUTH0_CLIENT_ID:-}
+      VITE_AUTH0_AUDIENCE: ${VITE_AUTH0_AUDIENCE:-}
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:

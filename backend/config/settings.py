@@ -14,6 +14,8 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1" if LOCAL else "").split(",")
 CSRF_TRUSTED_ORIGINS = list(filter(None, os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")))
 CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
+AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "").strip().removesuffix("/")
+AUTH0_AUDIENCE = os.getenv("AUTH0_AUDIENCE", "").strip()
 if not LOCAL and (len(SECRET_KEY) < 50 or not any(ALLOWED_HOSTS) or "*" in ALLOWED_HOSTS):
     raise ImproperlyConfigured("Set a strong secret key and explicit allowed hosts.")
 
@@ -25,6 +27,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "rest_framework",
     "accounts",
+    "suppliers",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [

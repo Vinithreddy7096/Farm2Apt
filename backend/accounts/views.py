@@ -1,14 +1,40 @@
+import hashlib
 import json
 
-from django.contrib.auth import authenticate, login, logout
+import jwt
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.hashers import make_password
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
+from jwt import PyJWKClient, PyJWKClientError
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .access import identity
+
+
+class Auth0NotConfigured(Exception):
+    pass
+
+
+def verify_auth0_access_token(token):
+    domain = settings.AUTH0_DOMAIN
+    audience = settings.AUTH0_AUDIENCE
+    if not domain or not audience:
+        raise Auth0NotConfigured
+    issuer = f"https://{domain}/"
+    jwks = PyJWKClient(f"{issuer}.well-known/jwks.json")
+    signing_key = jwks.get_signing_key_from_jwt(token)
+    return jwt.decode(
+        token,
+        signing_key.key,
+        algorithms=["RS256"],
+        audience=audience,
+        issuer=issuer,
+    )
 
 
 @never_cache
@@ -46,6 +72,38 @@ def sign_in(request):
 @csrf_protect
 def sign_out(request):
     logout(request)
+    return HttpResponse(status=204)
+
+
+@never_cache
+@require_POST
+@csrf_protect
+def auth0_sign_in(request):
+    authorization = request.headers.get("Authorization", "")
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return JsonResponse({"detail": "A valid Auth0 access token is required."}, status=401)
+    try:
+        claims = verify_auth0_access_token(token)
+    except Auth0NotConfigured:
+        return JsonResponse({"detail": "Auth0 sign-in is not configured."}, status=503)
+    except (jwt.PyJWTError, PyJWKClientError):
+        return JsonResponse({"detail": "The Auth0 access token is invalid."}, status=401)
+
+    subject = claims.get("sub")
+    if not isinstance(subject, str) or not subject or len(subject) > 255:
+        return JsonResponse({"detail": "The Auth0 access token has no valid subject."}, status=401)
+    email = claims.get("email", "")
+    if claims.get("email_verified") is not True or not isinstance(email, str) or len(email) > 254:
+        email = ""
+    username = "auth0_" + hashlib.sha256(subject.encode("utf-8")).hexdigest()[:32]
+    user, _ = get_user_model().objects.get_or_create(
+        auth0_sub=subject,
+        defaults={"username": username, "email": email, "password": make_password(None)},
+    )
+    if not user.is_active:
+        return JsonResponse({"detail": "This account is disabled."}, status=403)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return HttpResponse(status=204)
 
 
