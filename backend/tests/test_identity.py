@@ -218,3 +218,72 @@ def test_staff_permissions_are_explicit(api, people, scopes):
     staff.is_active = False
     staff.save(update_fields=["is_active"])
     assert api.get(f"/scope/supplier/{supplier.pk}/").status_code == 403
+
+
+def test_portal_password_login_requires_the_requested_role(people, scopes, django_user_model):
+    first, *_ = scopes
+    first.pilot_approved = True
+    first.save(update_fields=["pilot_approved"])
+    operator = people["staff"]
+    operator.is_staff = True
+    operator.save(update_fields=["is_staff"])
+    operator.groups.add(Group.objects.create(name="apartment_operator"))
+    procurement = django_user_model.objects.create_user("buyer", password=PASSWORD, is_staff=True)
+    procurement.groups.add(Group.objects.create(name="procurement"))
+    accounts = {"resident": people["resident"], "apartment_operator": operator, "procurement": procurement}
+    resources = {
+        "resident": "/api/v1/catalog/",
+        "apartment_operator": "/api/v1/staff/communities/",
+        "procurement": "/api/v1/staff/catalog/",
+    }
+
+    for role, account in accounts.items():
+        for portal in accounts:
+            client = APIClient(enforce_csrf_checks=True)
+            response = client.post(
+                f"/api/v1/auth/workspaces/{portal}/login/",
+                {"username": account.username, "password": PASSWORD},
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf(client),
+            )
+            assert response.status_code == (204 if portal == role else 403)
+            identity_response = client.get("/api/v1/me/")
+            if portal == role:
+                assert identity_response.json()["roles"] == [role]
+                for other_role, url in resources.items():
+                    assert client.get(url).status_code == (200 if other_role == role else 403)
+            else:
+                assert response.json()["code"] == "workspace_access_required"
+                assert identity_response.status_code == 403
+
+
+def test_portal_auth0_login_checks_roles_before_opening_a_session(api, people):
+    staff = people["staff"]
+    staff.is_staff = True
+    staff.auth0_sub = "auth0|existing-staff"
+    staff.save(update_fields=["is_staff", "auth0_sub"])
+    staff.groups.add(Group.objects.create(name="procurement"))
+    with patch("accounts.views.verify_auth0_access_token", return_value={"sub": staff.auth0_sub}):
+        denied = api.post("/api/v1/auth/workspaces/apartment_operator/auth0/",
+                          HTTP_AUTHORIZATION="Bearer stub", HTTP_X_CSRFTOKEN=csrf(api))
+        assert denied.status_code == 403
+        assert denied.json()["code"] == "workspace_access_required"
+        assert api.get("/api/v1/me/").status_code == 403
+        permitted = api.post("/api/v1/auth/workspaces/procurement/auth0/",
+                             HTTP_AUTHORIZATION="Bearer stub", HTTP_X_CSRFTOKEN=csrf(api))
+        assert permitted.status_code == 204
+        assert api.get("/api/v1/me/").json()["roles"] == ["procurement"]
+
+
+def test_portal_auth0_login_provisions_only_nonstaff_accounts(api, django_user_model):
+    with patch("accounts.views.verify_auth0_access_token", return_value={"sub": "auth0|new-resident"}):
+        for portal in ("procurement", "apartment_operator"):
+            response = api.post(f"/api/v1/auth/workspaces/{portal}/auth0/",
+                                HTTP_AUTHORIZATION="Bearer stub", HTTP_X_CSRFTOKEN=csrf(api))
+            assert response.status_code == 403
+        assert not django_user_model.objects.filter(auth0_sub="auth0|new-resident").exists()
+        response = api.post("/api/v1/auth/workspaces/resident/auth0/",
+                            HTTP_AUTHORIZATION="Bearer stub", HTTP_X_CSRFTOKEN=csrf(api))
+        assert response.status_code == 403
+        assert django_user_model.objects.filter(auth0_sub="auth0|new-resident").exists()
+        assert api.get("/api/v1/me/").status_code == 403

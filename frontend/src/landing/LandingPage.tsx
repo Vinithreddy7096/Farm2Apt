@@ -1,8 +1,9 @@
 import useOnline from "../checkout/useOnline";
+import { workspacePath } from "../workspace/routes";
 import "./landing.css";
 
-export const signInHref = "/?sign-in";
 export const signInRequested = new URLSearchParams(window.location.search).has("sign-in");
+const residentSignInHref = workspacePath("resident");
 
 const steps = [
   { title: "Join your community", description: "Take part through a participating apartment community." },
@@ -33,7 +34,7 @@ export default function LandingPage() {
             {sections.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}
           </nav>
           <nav aria-label="Account">
-            <a className="landing-button landing-button--outline" href={signInHref}>Sign in</a>
+            <a className="landing-button landing-button--outline" href={residentSignInHref}>Sign in</a>
           </nav>
         </div>
       </header>
@@ -50,7 +51,7 @@ export default function LandingPage() {
             <h1 id="landing-title">Farm fresh. <span>Community powered.</span></h1>
             <p>Farm2Apartment is a pilot that connects nearby growers with apartment communities for shared orders of seasonal fruits and vegetables.</p>
             <div className="landing-actions">
-              <a className="landing-button" href={signInHref}>Sign in to your workspace <span aria-hidden="true">→</span></a>
+              <a className="landing-button" href={residentSignInHref}>Resident sign-in <span aria-hidden="true">→</span></a>
               <a className="landing-text-link" href="#how-it-works">How it works <span aria-hidden="true">↓</span></a>
             </div>
           </div>
@@ -98,7 +99,7 @@ export default function LandingPage() {
               <p className="landing-section-label">For farmers</p>
               <h2 id="landing-farmers-title">Plan around what’s ready to harvest</h2>
               <p>Use the supplier workspace to keep your profile up to date and share what you can supply with the procurement team.</p>
-              <a className="landing-text-link" href={signInHref}>Open the supplier workspace <span aria-hidden="true">→</span></a>
+              <a className="landing-text-link" href={workspacePath("farmer")}>Open the supplier workspace <span aria-hidden="true">→</span></a>
             </div>
           </section>
         </div>

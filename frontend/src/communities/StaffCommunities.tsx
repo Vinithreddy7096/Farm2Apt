@@ -16,6 +16,7 @@ function ApprovalStatus({ approved }: { approved: boolean }) {
 }
 
 export default function StaffCommunities({ heading: Heading = "h1" }: { heading?: "h1" | "h2" }) {
+  const [search, setSearch] = useState("");
   const [communities, setCommunities] = useState<StaffCommunity[]>();
   const [selected, setSelected] = useState<StaffCommunityDetails>();
   const [error, setError] = useState("");
@@ -107,6 +108,9 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
     }, windowId ? "Delivery window updated." : "Delivery window added.");
   }
 
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const directory = communities?.filter(({ name }) => name.toLocaleLowerCase().includes(searchTerm));
+
   return (
     <section className="intake community-workspace" aria-label="Apartment operations">
       <div className="intake-heading">
@@ -126,8 +130,14 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
           </form>
           {!communities && !error && <p role="status">Loading apartments…</p>}
           {communities?.length === 0 && <p className="intake-muted">No apartments registered.</p>}
+          {!!communities?.length && (
+            <label className="community-search">Find an apartment
+              <input type="search" placeholder="Search by name" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+            </label>
+          )}
+          {!!communities?.length && directory?.length === 0 && <p role="status">No apartments match your search.</p>}
           <ul className="community-records">
-            {communities?.map((item) => (
+            {directory?.map((item) => (
               <li key={item.id}>
                 <button type="button" className="intake-outline community-select" disabled={busy}
                   aria-pressed={selected?.id === item.id} onClick={() => void mutate(() => select(item.id), "")}>

@@ -61,6 +61,7 @@ function OrderTotals({ quote }: { quote: OrderQuote }) {
 export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h1" | "h2" }) {
   const online = useOnline();
   const [packs, setPacks] = useState<CatalogPack[]>([]);
+  const [search, setSearch] = useState("");
   const [communities, setCommunities] = useState<Community[]>([]);
   const [history, setHistory] = useState<ResidentOrder[] | null>(null);
   const [catalogReady, setCatalogReady] = useState(false);
@@ -246,6 +247,10 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
   }
 
   const availableById = new Map(packs.map(({ id, available_packs }) => [id, available_packs]));
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const visiblePacks = packs.filter((pack) => [pack.product_name, pack.name, pack.description]
+    .some((text) => text.toLocaleLowerCase().includes(searchTerm)));
+  const apartment = communities.find(({ id }) => id === apartmentId);
   const countByPack = new Map(cart.map(({ pack, quantity }) => [pack.id, quantity]));
   const cartHasShortage = cart.some(({ pack, quantity }) => quantity > (availableById.get(pack.id) ?? 0));
   const canEdit = online && !busy && !reviewing && !orderOpen && !recoveryRequired;
@@ -254,7 +259,13 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
 
   return (
     <section className="shop" aria-label="Resident shop">
-      <Heading>Resident workspace</Heading>
+      <div className="shop-header">
+        <div>
+          <Heading>Resident workspace</Heading>
+          {apartment && <p>{apartment.name}</p>}
+        </div>
+        <img src="/landing/produce.jpg" alt="" />
+      </div>
       {recoveryRequired && (
         <section className="shop-feedback" aria-labelledby="checkout-recovery-title">
           <h2 id="checkout-recovery-title">Check your orders first</h2>
@@ -273,7 +284,7 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
         </div>
       )}
       {loaded && !communities.length && <p>Ordering is available through an approved apartment community.</p>}
-      {loaded && communities.length > 0 && (
+      {loaded && communities.length > 0 && !reviewing && !orderOpen && (
         <nav className="shop-navigation" aria-label="Shop sections">
           <a href="#resident-catalog-title">Catalog</a>
           <a href="#resident-cart-title">Cart ({cart.reduce((total, { quantity }) => total + quantity, 0)})</a>
@@ -281,13 +292,20 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
         </nav>
       )}
       {loaded && (communities.length > 0 || !!quote || !!order) && (
-        <div className="shop-layout">
+        <div className={reviewing || orderOpen ? "shop-layout shop-layout--focused" : "shop-layout"}>
           <section className="shop-catalog" aria-labelledby="resident-catalog-title">
-            <h2 id="resident-catalog-title">Seasonal produce</h2>
+            <h2 id="resident-catalog-title" tabIndex={-1}>Seasonal produce</h2>
             {packs.length === 0 && <p>No packs are listed right now.</p>}
+            {packs.length > 0 && (
+              <label className="shop-search">
+                <span className="sr-only">Search produce</span>
+                <input type="search" value={search} placeholder="Search produce" onChange={(event) => setSearch(event.currentTarget.value)} />
+              </label>
+            )}
+            {packs.length > 0 && visiblePacks.length === 0 && <p role="status">No packs match your search.</p>}
             <ul className="shop-packs">
-              {packs.map((pack) => (
-                <li key={pack.id} className="shop-pack">
+              {visiblePacks.map((pack) => (
+                <li key={pack.id} className={pack.available_packs ? "shop-pack" : "shop-pack shop-pack--sold-out"}>
                   <div>
                     <h3>{pack.product_name}</h3>
                     <p>{pack.name}</p>
@@ -296,7 +314,7 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
                   <div className="shop-pack-actions">
                     <div>
                       <strong>{formatPaise(pack.price_paise)}</strong>
-                      <p className="shop-muted">{pack.available_packs ? pack.available_packs + " available" : "Sold out"}</p>
+                      <p className={pack.available_packs ? "shop-muted" : "shop-sold-out"}>{pack.available_packs ? pack.available_packs + " available" : "Sold out"}</p>
                     </div>
                     {pack.available_packs > 0 && (
                       <button
@@ -399,7 +417,7 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
       )}
       {history && (
         <section className="shop-history" aria-labelledby="resident-history-title">
-          <h2 id="resident-history-title">Your orders</h2>
+          <h2 id="resident-history-title" tabIndex={-1}>Your orders</h2>
           {history.length === 0 && <p>No orders yet.</p>}
           <ul className="shop-lines">
             {history.map((entry) => (

@@ -22,6 +22,30 @@ The React implementation uses the existing workspace header, the green and cream
 | Staff catalog | `ff1c0d58a83543b3913a3fd578c05150` |
 | Staff communities | `7ef4963cb2b14d8e93e0b15206a71e38` |
 
+### Workspace design refresh
+
+The shared workspace shell uses an evergreen sidebar on desktop and a workspace picker on mobile. Each workspace has its own URL. Direct links, refresh, and browser history open the requested workspace when the account has access. Switching workspaces preserves work already in progress. The resident catalog adds apartment context and produce search. Procurement can search listings, filter by publication status, and jump to the pack and stock forms. Apartment Operations pairs the searchable directory with the selected apartment's delivery windows and enrollment tools.
+
+The refresh passed all 18 Playwright tests, TypeScript, and the production build. Browser checks covered the desktop and mobile layouts, all eight admin workspaces at 320 px, and cart preservation when switching workspaces. The route checks covered direct sign-in, assigned access, refresh, and browser Back.
+
+| Refresh screen | Stitch screen ID |
+| --- | --- |
+| Sign-in | `8c434403b2ca4f6d880eba40e885a80c` |
+| Resident catalog | `4f5646c15375413a95f3d541ad968005` |
+| Checkout review | `298e2d3f23e54522903a0423ab704e9e` |
+| Catalog operations | `dce3505bd34240e78d81a54dd1ae7173` |
+| Apartment operations | `bbbd85fdde3e423fb8dd668aea0eb416` |
+
+### Portal sign-in and access
+
+The landing page links to Resident and Supplier sign-in. Staff use direct links to `/workspaces/apartment-operator` and `/workspaces/procurement`. Django checks the requested workspace against the account's assigned roles before issuing a session through that portal. Hosted sign-in uses the existing Auth0 provider. Staff portal sign-in requires an existing account with the matching role, and resident access follows apartment membership.
+
+Workspace navigation is limited to assigned roles. The Apartment Operations APIs require the apartment-operator role. Procurement data and write actions require the procurement role. Resident catalog and checkout require an active membership in an approved apartment, and order history is scoped to the owning account. An account with multiple assignments, such as the local administrator, can open each assigned workspace.
+
+The portal changes passed 60 PostgreSQL-backed tests and 20 Playwright tests. The production build also verified the three portal sign-in screens against a mocked Auth0 redirect.
+
+The Stitch sign-in layout has a **Continue with Google** action that selects the Auth0 Google connection and keeps the requested workspace through the callback. Local password sign-in remains available in development. The Phase 4 preview uses `VITE_AUTH0_LOCAL_ORIGIN=http://localhost:5173` so the button on port 5174 can start the flow at the Auth0-approved callback origin. Browser verification reached Google's sign-in screen and all 21 Playwright tests passed. [Auth0 connection selection](https://support.auth0.com/center/s/article/Authenticating-users-through-a-specific-Connection-database-social-etc) · [Google button branding](https://developers.google.com/identity/branding-guidelines)
+
 ## Verification
 
 - Docker Compose passed 57 PostgreSQL-backed tests and the Django migration consistency check. The tests cover stale terms, ownership, separate-connection races, selecting lots for multiple pack lines, and rollback of a partial reservation attempt.

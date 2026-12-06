@@ -156,7 +156,7 @@ test("installable production shell reveals no resident information offline", asy
   try {
     await mockShop(page, (route) => route.abort());
     await page.goto(base);
-    await expect(page.getByText("Gulmohar Residency", { exact: true })).toBeAttached();
+    await expect(page.getByText("Gulmohar Residency", { exact: true }).first()).toBeAttached();
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe("activated");
     const cdp = await context.newCDPSession(page);
     const installability = await cdp.send("Page.getInstallabilityErrors");

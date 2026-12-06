@@ -5,7 +5,7 @@ import jwt
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.hashers import make_password
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
@@ -13,11 +13,18 @@ from jwt import PyJWKClient, PyJWKClientError
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .access import identity
+from .access import STAFF_ROLES, WORKSPACE_ROLES, identity, workspace_roles
 
 
 class Auth0NotConfigured(Exception):
     pass
+
+
+def workspace_access_required():
+    return JsonResponse({
+        "code": "workspace_access_required",
+        "detail": "This account does not have access to this workspace.",
+    }, status=403)
 
 
 def verify_auth0_access_token(token):
@@ -52,7 +59,9 @@ def csrf_cookie(request):
 @never_cache
 @require_POST
 @csrf_protect
-def sign_in(request):
+def sign_in(request, workspace=None):
+    if workspace is not None and workspace not in WORKSPACE_ROLES:
+        raise Http404
     try:
         data = json.loads(request.body) if request.content_type == "application/json" else None
     except (UnicodeError, ValueError):
@@ -62,6 +71,8 @@ def sign_in(request):
         if isinstance(username, str) and isinstance(password, str) and len(username) <= 150:
             user = authenticate(request, username=username, password=password)
             if user is not None:
+                if workspace is not None and workspace not in workspace_roles(user):
+                    return workspace_access_required()
                 login(request, user)
                 return HttpResponse(status=204)
     return JsonResponse({"detail": "Invalid username or password."}, status=400)
@@ -78,7 +89,9 @@ def sign_out(request):
 @never_cache
 @require_POST
 @csrf_protect
-def auth0_sign_in(request):
+def auth0_sign_in(request, workspace=None):
+    if workspace is not None and workspace not in WORKSPACE_ROLES:
+        raise Http404
     authorization = request.headers.get("Authorization", "")
     scheme, _, token = authorization.partition(" ")
     if scheme.lower() != "bearer" or not token:
@@ -93,16 +106,24 @@ def auth0_sign_in(request):
     subject = claims.get("sub")
     if not isinstance(subject, str) or not subject or len(subject) > 255:
         return JsonResponse({"detail": "The Auth0 access token has no valid subject."}, status=401)
-    email = claims.get("email", "")
-    if claims.get("email_verified") is not True or not isinstance(email, str) or len(email) > 254:
-        email = ""
-    username = "auth0_" + hashlib.sha256(subject.encode("utf-8")).hexdigest()[:32]
-    user, _ = get_user_model().objects.get_or_create(
-        auth0_sub=subject,
-        defaults={"username": username, "email": email, "password": make_password(None)},
-    )
+    users = get_user_model().objects
+    if workspace in STAFF_ROLES:
+        user = users.filter(auth0_sub=subject).first()
+        if user is None:
+            return workspace_access_required()
+    else:
+        email = claims.get("email", "")
+        if claims.get("email_verified") is not True or not isinstance(email, str) or len(email) > 254:
+            email = ""
+        username = "auth0_" + hashlib.sha256(subject.encode("utf-8")).hexdigest()[:32]
+        user, _ = users.get_or_create(
+            auth0_sub=subject,
+            defaults={"username": username, "email": email, "password": make_password(None)},
+        )
     if not user.is_active:
         return JsonResponse({"detail": "This account is disabled."}, status=403)
+    if workspace is not None and workspace not in workspace_roles(user):
+        return workspace_access_required()
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return HttpResponse(status=204)
 
