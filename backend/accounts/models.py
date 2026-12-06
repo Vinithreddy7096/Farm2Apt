@@ -9,6 +9,7 @@ class User(AbstractUser):
 
 class Apartment(models.Model):
     name = models.CharField(max_length=160)
+    pilot_approved = models.BooleanField(default=False)
 
 
 class ApartmentMembership(models.Model):

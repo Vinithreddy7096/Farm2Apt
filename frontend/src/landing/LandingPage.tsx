@@ -1,3 +1,4 @@
+import useOnline from "../checkout/useOnline";
 import "./landing.css";
 
 export const signInHref = "/?sign-in";
@@ -17,6 +18,8 @@ const sections = [
 ];
 
 export default function LandingPage() {
+  const online = useOnline();
+  const offlineShell = document.documentElement.hasAttribute("data-offline-shell");
   return (
     <div className="landing">
       <a className="landing-skip" href="#landing-content">Skip to content</a>
@@ -36,6 +39,12 @@ export default function LandingPage() {
       </header>
 
       <main className="landing-main" id="landing-content" tabIndex={-1}>
+        {(!online || offlineShell) && (
+          <div className="landing-container connection-notice" role="status">
+            <p>You’re offline. Connect to sign in or submit an order.</p>
+            {offlineShell && <a href="/">Check connection</a>}
+          </div>
+        )}
         <section className="landing-container landing-hero" aria-labelledby="landing-title">
           <div className="landing-hero-copy">
             <h1 id="landing-title">Farm fresh. <span>Community powered.</span></h1>

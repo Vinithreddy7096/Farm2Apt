@@ -11,7 +11,7 @@ async function signIn(page: Page, username: string) {
 }
 
 test("procurement and farmers complete a private offer lifecycle on mobile", async ({ browser, baseURL }) => {
-  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Requires the local synthetic intake accounts.");
+  test.skip(!baseURL || !["127.0.0.1", "localhost"].includes(new URL(baseURL).hostname), "Requires local synthetic accounts.");
   test.setTimeout(60_000);
   const contexts = await Promise.all(Array.from({ length: 4 }, () =>
     browser.newContext({ ...devices["Pixel 7"], baseURL }),

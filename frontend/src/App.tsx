@@ -1,6 +1,10 @@
 import { useAuth0 } from "@auth0/auth0-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { getIdentity, signIn, signInWithAuth0, signOut, type Identity } from "./api/session";
+import ResidentShop from "./checkout/ResidentShop";
+import useOnline from "./checkout/useOnline";
+import CoordinatorCommunities from "./communities/CoordinatorCommunities";
+import StaffCommunities from "./communities/StaffCommunities";
 import FarmerPortal from "./intake/FarmerPortal";
 import LandingPage, { signInRequested } from "./landing/LandingPage";
 import ProcurementWorkspace from "./procurement/ProcurementWorkspace";
@@ -31,6 +35,7 @@ interface ShellProps {
 }
 
 function AppShell({ identity, error, busy, authLoading, signInPanel, onRetry, onLogout }: ShellProps) {
+  const online = useOnline();
   const visibleRoles = identity?.roles.filter((role) => role in views) ?? [];
   return (
     <>
@@ -38,7 +43,8 @@ function AppShell({ identity, error, busy, authLoading, signInPanel, onRetry, on
         <strong>Farm to Apartment</strong>
         {identity && <button className="secondary" disabled={busy} onClick={onLogout}>Sign out</button>}
       </header>
-      <main className={visibleRoles.some((role) => role === "procurement" || role === "warehouse") ? "workspace-wide" : undefined}>
+      <main className={visibleRoles.some((role) => ["resident", "procurement", "warehouse", "apartment_operator"].includes(role)) ? "workspace-wide" : undefined}>
+        {!online && <p className="connection-notice" role="status">You’re offline. Connect to sign in or submit an order.</p>}
         {!identity && <p className="signin-back"><a href="/">Back to home</a></p>}
         {error && <p role="alert" className="error">{error}</p>}
         {(authLoading || identity === undefined) && (error
@@ -54,6 +60,9 @@ function AppShell({ identity, error, busy, authLoading, signInPanel, onRetry, on
         {identity && visibleRoles.map((role, index) => {
           const heading = index === 0 ? "h1" : "h2";
           const Heading = heading;
+          if (role === "resident") return <ResidentShop key={identity.id} heading={heading} />;
+          if (role === "coordinator") return <CoordinatorCommunities key={"coordinator-" + identity.id} heading={heading} />;
+          if (role === "apartment_operator") return <StaffCommunities key={"apartment_operator-" + identity.id} heading={heading} />;
           if (role === "farmer") return <FarmerPortal key={`${role}-${identity.id}`} heading={heading} />;
           if (role === "procurement") return <ProcurementWorkspace key={`${role}-${identity.id}`} heading={heading} />;
           if (role === "warehouse") return <WarehouseReceiving key={`${role}-${identity.id}`} heading={heading} />;

@@ -17,7 +17,7 @@ async function post(page: Page, path: string, data: object) {
 
 for (const layout of ["mobile", "desktop"] as const) {
   test(`procurement issues and warehouse splits a receipt on ${layout}`, async ({ browser, baseURL }) => {
-    test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Requires local pilot fixtures.");
+    test.skip(!baseURL || !["127.0.0.1", "localhost"].includes(new URL(baseURL).hostname), "Requires local pilot fixtures.");
     test.setTimeout(60_000);
     const contextOptions = layout === "mobile" ? devices["Pixel 7"] : { viewport: { width: 1280, height: 900 } };
     const contexts = await Promise.all(["procurement", "warehouse", "farmer-approved", "resident"].map(async (username) => {

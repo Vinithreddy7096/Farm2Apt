@@ -1,16 +1,36 @@
 import { useState } from "react";
+import StaffCatalog from "../catalog/StaffCatalog";
 import ProcurementPortal from "../intake/ProcurementPortal";
 import PurchaseOrders from "./PurchaseOrders";
+import ResidentOrders from "./ResidentOrders";
+
+const panels = {
+  "Supplier intake": ProcurementPortal,
+  "Purchase orders": PurchaseOrders,
+  "Catalog": StaffCatalog,
+  "Resident orders": ResidentOrders,
+};
 
 export default function ProcurementWorkspace({ heading }: { heading: "h1" | "h2" }) {
-  const [orders, showOrders] = useState(false);
+  const [tab, setTab] = useState<keyof typeof panels>("Supplier intake");
+  const Panel = panels[tab];
+
   return (
     <>
       <nav className="staff-navigation intake-actions" aria-label="Procurement workspace">
-        <button type="button" aria-pressed={!orders} className={!orders ? undefined : "staff-outline"} onClick={() => showOrders(false)}>Supplier intake</button>
-        <button type="button" aria-pressed={orders} className={orders ? undefined : "staff-outline"} onClick={() => showOrders(true)}>Purchase orders</button>
+        {(Object.keys(panels) as Array<keyof typeof panels>).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={tab === name}
+            className={tab === name ? undefined : "staff-outline"}
+            onClick={() => setTab(name)}
+          >
+            {name}
+          </button>
+        ))}
       </nav>
-      {orders ? <PurchaseOrders heading={heading} /> : <ProcurementPortal heading={heading} />}
+      <Panel heading={heading} />
     </>
   );
 }

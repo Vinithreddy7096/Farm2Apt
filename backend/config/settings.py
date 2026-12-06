@@ -8,6 +8,7 @@ if ENVIRONMENT not in {"development", "test", "staging", "production"}:
     raise ImproperlyConfigured("Invalid APP_ENV.")
 LOCAL = ENVIRONMENT in {"development", "test"}
 DEBUG = ENVIRONMENT == "development"
+STAGED_CHECKOUT_ENABLED = LOCAL or (ENVIRONMENT == "staging" and os.getenv("STAGED_CHECKOUT_ENABLED") == "1")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
     "local-development-key-not-for-deployed-environments" if LOCAL else ""
 )
@@ -30,6 +31,9 @@ INSTALLED_APPS = [
     "suppliers",
     "procurement",
     "inventory",
+    "catalog",
+    "communities",
+    "orders",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [
