@@ -3,15 +3,30 @@ import { expect, test, type Page } from "@playwright/test";
 async function signIn(page: Page) {
   const password = process.env.SEED_PASSWORD;
   if (!password) throw new Error("Set SEED_PASSWORD to match the synthetic database fixture.");
-  await page.goto("/");
+  await page.goto("/?sign-in");
   await page.getByLabel("Username").fill(process.env.SEED_FARMER_USERNAME ?? "farmer");
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-test("anonymous visitor sees sign-in", async ({ page }) => {
+test("public landing page works without the session API", async ({ page }) => {
+  await page.route("**/api/v1/me/", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
+  await page.getByRole("link", { name: "How it works", exact: true }).first().click();
+  await expect(page).toHaveURL(/#how-it-works$/);
+  await expect(page.getByRole("heading", { name: "From nearby farms to your apartment" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+});
+
+test("anonymous visitor can reach sign-in from the landing page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
 });
 
 test("farmer signs in to supplier shell", async ({ page }) => {
@@ -24,12 +39,12 @@ test("farmer signs in to supplier shell", async ({ page }) => {
     roles: ["farmer"],
     scopes: { apartment_ids: [], supplier_ids: [expect.any(Number)] },
   });
-  await page.reload();
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: "Supplier workspace" })).toBeVisible();
 });
 
 test("wrong credentials leave the visitor signed out", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?sign-in");
   await page.getByLabel("Username").fill("missing-pilot-account");
   await page.getByLabel("Password").fill("incorrect-pilot-password");
   await page.getByRole("button", { name: "Sign in" }).click();

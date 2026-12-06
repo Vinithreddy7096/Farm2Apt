@@ -2,7 +2,12 @@ import { useAuth0 } from "@auth0/auth0-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { getIdentity, signIn, signInWithAuth0, signOut, type Identity } from "./api/session";
 import FarmerPortal from "./intake/FarmerPortal";
-import ProcurementPortal from "./intake/ProcurementPortal";
+import LandingPage, { signInRequested } from "./landing/LandingPage";
+import ProcurementWorkspace from "./procurement/ProcurementWorkspace";
+import WarehouseReceiving from "./warehouse/WarehouseReceiving";
+
+const query = new URLSearchParams(window.location.search);
+const auth0Callback = query.has("state") && (query.has("code") || query.has("error"));
 
 const views: Record<string, { title: string; description: string }> = {
   resident: { title: "Resident workspace", description: "Browse packs and check your apartment’s collection window." },
@@ -33,7 +38,8 @@ function AppShell({ identity, error, busy, authLoading, signInPanel, onRetry, on
         <strong>Farm to Apartment</strong>
         {identity && <button className="secondary" disabled={busy} onClick={onLogout}>Sign out</button>}
       </header>
-      <main className={visibleRoles.includes("procurement") ? "workspace-wide" : undefined}>
+      <main className={visibleRoles.some((role) => role === "procurement" || role === "warehouse") ? "workspace-wide" : undefined}>
+        {!identity && <p className="signin-back"><a href="/">Back to home</a></p>}
         {error && <p role="alert" className="error">{error}</p>}
         {(authLoading || identity === undefined) && (error
           ? <button onClick={onRetry}>Retry</button>
@@ -49,7 +55,8 @@ function AppShell({ identity, error, busy, authLoading, signInPanel, onRetry, on
           const heading = index === 0 ? "h1" : "h2";
           const Heading = heading;
           if (role === "farmer") return <FarmerPortal key={`${role}-${identity.id}`} heading={heading} />;
-          if (role === "procurement") return <ProcurementPortal key={`${role}-${identity.id}`} heading={heading} />;
+          if (role === "procurement") return <ProcurementWorkspace key={`${role}-${identity.id}`} heading={heading} />;
+          if (role === "warehouse") return <WarehouseReceiving key={`${role}-${identity.id}`} heading={heading} />;
           const { title, description } = views[role];
           return <section className="card" key={role}><Heading>{title}</Heading><p>{description}</p></section>;
         })}
@@ -60,6 +67,7 @@ function AppShell({ identity, error, busy, authLoading, signInPanel, onRetry, on
 
 function Auth0App() {
   const {
+    error: auth0Error,
     getAccessTokenSilently,
     isAuthenticated,
     isLoading: auth0Loading,
@@ -113,10 +121,12 @@ function Auth0App() {
     }
   }
 
+  if (!signInRequested && !auth0Callback && !isAuthenticated && !identity) return <LandingPage />;
+
   return (
     <AppShell
       identity={identity}
-      error={error}
+      error={error || (auth0Error && !identity ? "Could not complete Auth0 sign-in. Try again." : "")}
       busy={busy}
       authLoading={auth0Loading}
       onRetry={() => void refresh()}
@@ -184,6 +194,8 @@ function LocalApp() {
       setBusy(false);
     }
   }
+
+  if (!signInRequested && !identity) return <LandingPage />;
 
   return (
     <AppShell

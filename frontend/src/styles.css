@@ -24,6 +24,8 @@ main { width: min(100% - 2rem, 48rem); margin: clamp(1.5rem, 5vw, 4rem) auto; }
   background: #fff;
 }
 .signin { max-width: 28rem; margin-inline: auto; }
+.signin-back { max-width: 28rem; margin: 0 auto 1rem; }
+.signin-back a { color: #24563e; }
 .auth-actions { display: grid; gap: .75rem; margin-top: 1rem; }
 .auth-secondary { color: #24563e; border-color: #668b71; }
 h1, h2, p { margin: 0; }
@@ -95,6 +97,15 @@ main.workspace-wide { width: min(100% - 2rem, 72rem); }
 .intake-error { background: #fff0ec; color: #8b271d; }
 .intake-error > button { margin-top: .45rem; }
 .intake-field-error { color: #8b271d; font-size: .85rem; }
+.staff-navigation { margin-block-end: 1rem; }
+.staff-outline { color: #24563e; background: white; border-color: #668b71; }
+.staff-metrics { display: flex; flex-wrap: wrap; gap: .65rem; }
+.staff-metrics > * { flex: 1 1 8rem; min-width: 0; }
+.staff-order-select { text-align: left; overflow-wrap: anywhere; }
+.staff-order-select[aria-pressed="true"] { background: #e3eee3; }
+.staff-order-select span { font-size: .85rem; margin-inline-start: .35rem; }
+.staff-history { display: grid; gap: .6rem; margin: 0; padding-inline-start: 1.3rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .intake > p:empty { margin: 0; height: 0; display: none; }
 
 @media (min-width: 50rem) {

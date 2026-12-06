@@ -28,6 +28,8 @@ INSTALLED_APPS = [
     "rest_framework",
     "accounts",
     "suppliers",
+    "procurement",
+    "inventory",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [
