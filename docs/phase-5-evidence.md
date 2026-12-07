@@ -60,8 +60,19 @@ The walkthrough found that orders cancelled by a campaign-wide decision were lab
 | FTA-19 Refunds and reconciliation | Remaining-balance refunds after short shipment and failed handoff, refunds limited to the outstanding captured balance, and one refund per business key in the walkthrough. |
 | FTA-21 Fulfillment and handoff | Failed handoff stock disposition, warehouse return decisions with audited restock, recall restriction, and dispatch serialized against campaign cancellation. |
 
+## Hosted rehearsal preparation
+
+Staging can now opt in to the sandbox payment simulator and notification outbox with `SANDBOX_INTEGRATIONS_ENABLED=1`. This works only when `APP_ENV=staging`, and Django refuses to start without a `SIMULATED_PAYMENT_WEBHOOK_SECRET` of at least 32 characters. Production never enables either sandbox. Three settings tests cover this, and the backend suite now has 116 passing tests.
+
+`scripts/phase5_rehearsal.py` runs the four policy scenarios through the public API. It opts a test resident in to notifications first, then confirms the sandbox outbox delivers every expected notice. The staging runbook describes the hosted setup and run.
+
+A local dry run against the rebuilt Compose stack on 2026-12-07 passed all 22 checks: campaigns 3 and 4, orders 6–8, and the Celery sweep deciding both cutoffs. The opted-in resident received seven notices, all `sent`: payment confirmed for orders 6–8, qualified and cancelled for order 7, and qualified and handoff failed for order 8.
+
+The hosted rehearsal has not run. Staging still serves `main`, which predates Phases 2–5. It has no Celery worker or Redis, and its sandbox and migration settings are not configured.
+
 ## Remaining gates
 
-- Staging deployment of this worktree, including the two new migrations, and a hosted rehearsal.
+- Deploy the Phase 5 revision to staging, add Redis and the worker, configure sandbox settings, apply migrations, provision the rehearsal accounts, and run the hosted rehearsal. See the [staging runbook](runbooks/staging.md).
+- Before a live pilot, integrate and verify the real payment gateway and notification channel. Only the sandbox simulator and outbox exist today.
+- Operations approval of the [returned stock quality runbook](runbooks/return-quality.md), including its quality criteria.
 - A product decision on whether Support needs its own role. Procurement currently holds support exceptions and campaign cancellation.
-- Payments and notifications remain simulated. A real gateway, live notification channels, and an operational runbook for return quality decisions are still required before launch.

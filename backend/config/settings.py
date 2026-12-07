@@ -9,9 +9,13 @@ if ENVIRONMENT not in {"development", "test", "staging", "production"}:
 LOCAL = ENVIRONMENT in {"development", "test"}
 DEBUG = ENVIRONMENT == "development"
 STAGED_CHECKOUT_ENABLED = LOCAL or (ENVIRONMENT == "staging" and os.getenv("STAGED_CHECKOUT_ENABLED") == "1")
-PAYMENT_SIMULATION_ENABLED = LOCAL
-NOTIFICATION_SIMULATION_ENABLED = LOCAL
+# Hosted rehearsals can opt in to the sandbox payment simulator and notification outbox. Production never can.
+SANDBOX_INTEGRATIONS_ENABLED = ENVIRONMENT == "staging" and os.getenv("SANDBOX_INTEGRATIONS_ENABLED") == "1"
+PAYMENT_SIMULATION_ENABLED = LOCAL or SANDBOX_INTEGRATIONS_ENABLED
+NOTIFICATION_SIMULATION_ENABLED = LOCAL or SANDBOX_INTEGRATIONS_ENABLED
 SIMULATED_PAYMENT_WEBHOOK_SECRET = os.getenv("SIMULATED_PAYMENT_WEBHOOK_SECRET", "")
+if SANDBOX_INTEGRATIONS_ENABLED and len(SIMULATED_PAYMENT_WEBHOOK_SECRET) < 32:
+    raise ImproperlyConfigured("Staging sandbox integrations need a SIMULATED_PAYMENT_WEBHOOK_SECRET of at least 32 characters.")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
     "local-development-key-not-for-deployed-environments" if LOCAL else ""
 )
