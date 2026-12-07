@@ -4,7 +4,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 async function signIn(page: Page, username: string) {
   const password = process.env.SEED_PASSWORD;
   if (!password) throw new Error("Set SEED_PASSWORD for the synthetic accounts.");
-  await page.goto("/");
+  await page.goto("/?sign-in");
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
