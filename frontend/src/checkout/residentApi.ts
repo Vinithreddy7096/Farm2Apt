@@ -58,7 +58,7 @@ export interface ResidentOrder extends OrderQuote {
   cancelled_at: string | null;
   campaign_state?: CampaignState;
   qualified_at?: string | null;
-  cancellation: {
+  cancellation?: {
     self_service_until: string | null;
     self_service_available: boolean;
     cancelled_by: "resident" | "support" | "campaign" | null;
