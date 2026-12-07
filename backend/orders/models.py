@@ -11,6 +11,8 @@ class Order(models.Model):
     resident = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="resident_orders")
     apartment = models.ForeignKey("accounts.Apartment", on_delete=models.PROTECT)
     window = models.ForeignKey("communities.DeliveryWindow", on_delete=models.PROTECT)
+    campaign = models.ForeignKey("campaigns.Campaign", on_delete=models.PROTECT, null=True, related_name="orders")
+    qualified_at = models.DateTimeField(null=True)
     apartment_name = models.CharField(max_length=160)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
@@ -39,7 +41,8 @@ class Order(models.Model):
             models.CheckConstraint(
                 condition=(
                     Q(status="staged", cancelled_at__isnull=True, cancelled_by__isnull=True, cancellation_reason="")
-                    | (Q(status="cancelled", cancelled_at__isnull=False, cancelled_by__isnull=False) & ~Q(cancellation_reason=""))
+                    | (Q(status="cancelled", cancelled_at__isnull=False)
+                       & (Q(cancelled_by__isnull=False) | Q(campaign__isnull=False)) & ~Q(cancellation_reason=""))
                 ),
                 name="resident_order_cancellation_valid",
             ),

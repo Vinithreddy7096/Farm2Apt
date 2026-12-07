@@ -1,4 +1,5 @@
 import { csrfToken } from "../api/session";
+import type { CampaignState, CampaignTerms } from "../campaigns/campaign";
 export { formatRate as formatPaise } from "../api/procurement";
 
 export interface CatalogPack {
@@ -28,10 +29,12 @@ export interface DeliveryWindow {
 export interface OrderInput {
   apartment_id: number;
   window_id: number;
+  campaign_id?: number;
   items: Array<{ pack_id: number; quantity: number }>;
 }
 
 export interface OrderQuote extends Omit<OrderInput, "items"> {
+  campaign?: CampaignTerms;
   apartment_name: string;
   starts_at: string;
   ends_at: string;
@@ -53,6 +56,13 @@ export interface ResidentOrder extends OrderQuote {
   status: "staged" | "cancelled";
   created_at: string;
   cancelled_at: string | null;
+  campaign_state?: CampaignState;
+  qualified_at?: string | null;
+  cancellation: {
+    self_service_until: string | null;
+    self_service_available: boolean;
+    cancelled_by: "resident" | "support" | "campaign" | null;
+  };
 }
 
 export interface Placement extends OrderInput {

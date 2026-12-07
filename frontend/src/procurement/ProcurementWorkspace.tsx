@@ -1,4 +1,5 @@
 import { useState } from "react";
+import StaffCampaigns from "../campaigns/StaffCampaigns";
 import StaffCatalog from "../catalog/StaffCatalog";
 import ProcurementPortal from "../intake/ProcurementPortal";
 import PurchaseOrders from "./PurchaseOrders";
@@ -9,6 +10,7 @@ const panels = {
   "Purchase orders": PurchaseOrders,
   "Catalog": StaffCatalog,
   "Resident orders": ResidentOrders,
+  "Campaigns": StaffCampaigns,
 };
 
 export default function ProcurementWorkspace({ heading }: { heading: "h1" | "h2" }) {

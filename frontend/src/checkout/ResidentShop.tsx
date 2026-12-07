@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { campaignLabel, canJoinCampaign, formatIndiaTime, type Campaign } from "../campaigns/campaign";
+import ResidentCampaigns from "../campaigns/ResidentCampaigns";
+import ResidentPayment from "../payments/ResidentPayment";
 import {
   CheckoutError, formatPaise, formatWindow, shopError, shopRequest,
   type CatalogPack, type Community, type DeliveryWindow, type OrderInput, type OrderQuote,
@@ -37,6 +40,12 @@ function OrderTotals({ quote }: { quote: OrderQuote }) {
       <div className="shop-window">
         <strong>{quote.apartment_name}</strong>
         <p>Collection window · {formatWindow(quote)}</p>
+        {quote.campaign && (
+          <>
+            <p>Campaign #{quote.campaign.id} · Minimum {quote.campaign.minimum_orders} paid orders · Cutoff {formatIndiaTime(quote.campaign.cutoff_at)}</p>
+            <p className="shop-policy">You can cancel this order yourself until the cutoff. After the cutoff, contact support.</p>
+          </>
+        )}
       </div>
       <ul className="shop-lines">
         {quote.items.map((item) => (
@@ -58,11 +67,63 @@ function OrderTotals({ quote }: { quote: OrderQuote }) {
   );
 }
 
+const cancelledBy = {
+  resident: "You cancelled this order.",
+  support: "Support cancelled this order.",
+  campaign: "This order was cancelled with its campaign.",
+};
+
+function OrderCancellation({ order, online, onCancelled }: {
+  order: ResidentOrder; online: boolean; onCancelled: (order: ResidentOrder) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { cancellation } = order;
+  if (cancellation.cancelled_by) return <p>{cancelledBy[cancellation.cancelled_by]}</p>;
+  if (!cancellation.self_service_until) return null;
+  if (!cancellation.self_service_available) {
+    return <p>Self-service cancellation closed at the cutoff, {formatIndiaTime(cancellation.self_service_until)}. Contact support for help.</p>;
+  }
+
+  async function cancel() {
+    setBusy(true);
+    setError("");
+    try {
+      onCancelled(await shopRequest<ResidentOrder>("orders/" + order.id + "/cancel/", { body: {} }));
+    } catch (cause) {
+      setError(shopError(cause));
+      setConfirming(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="shop-cancel">
+      <p>You can cancel until {formatIndiaTime(cancellation.self_service_until)}. Any payment is refunded.</p>
+      {error && <p role="alert">{error}</p>}
+      {confirming ? (
+        <div className="shop-buttons">
+          <button type="button" className="shop-danger" disabled={busy || !online} onClick={() => void cancel()}>
+            {busy ? "Cancelling…" : "Confirm cancellation"}
+          </button>
+          <button type="button" className="shop-outline" disabled={busy} onClick={() => setConfirming(false)}>Keep order</button>
+        </div>
+      ) : (
+        <button type="button" className="shop-outline" disabled={!online} onClick={() => setConfirming(true)}>Cancel order</button>
+      )}
+    </div>
+  );
+}
+
 export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h1" | "h2" }) {
   const online = useOnline();
   const [packs, setPacks] = useState<CatalogPack[]>([]);
   const [search, setSearch] = useState("");
   const [communities, setCommunities] = useState<Community[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [campaignError, setCampaignError] = useState(false);
   const [history, setHistory] = useState<ResidentOrder[] | null>(null);
   const [catalogReady, setCatalogReady] = useState(false);
   const [apartmentId, setApartmentId] = useState<number | null>(null);
@@ -85,6 +146,12 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
   const reviewing = quote !== null;
   const orderOpen = order !== null;
   const loaded = catalogReady && history !== null;
+  const apartmentCampaigns = campaigns.filter((campaign) => campaign.apartment_id === apartmentId);
+  // Cancelled and missed campaigns return the window to regular checkout.
+  const windowCampaigns = apartmentCampaigns.filter((campaign) =>
+    campaign.window_id === windowId && (campaign.state === "open" || campaign.state === "qualified"));
+  const selectedCampaign = windowCampaigns.find(canJoinCampaign);
+  const campaignUnavailable = windowCampaigns.length > 0 && !selectedCampaign;
 
   useEffect(() => {
     if (reviewing || orderOpen) panelHeading.current?.focus();
@@ -95,6 +162,12 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
     const controller = new AbortController();
     const options = { signal: controller.signal };
     setLoadError("");
+    setCampaignError(false);
+    void shopRequest<{ campaigns: Campaign[] }>("campaigns/", options).then((result) => {
+      if (!controller.signal.aborted) setCampaigns(result.campaigns);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted && !(error instanceof CheckoutError && error.status === 404)) setCampaignError(true);
+    });
     const communityRequest = shopRequest<{ communities: Community[] }>("communities/", options);
     const catalogRequest = communityRequest.then(({ communities }) => communities.length
       ? shopRequest<{ packs: CatalogPack[] }>("catalog/", options)
@@ -176,16 +249,23 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
     } else if (error.code === "stock_unavailable") {
       setLoadCount((current) => current + 1);
       setQuote(null);
+    } else if (error.code.startsWith("campaign_")) {
+      setLoadCount((current) => current + 1);
+      setQuote(null);
     }
   }
 
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!apartmentId || !windowId || !cart.length || !loaded || loadError || recoveryRequired || !beginRequest()) return;
+    if (!apartmentId || !windowId || !cart.length || !loaded || loadError || recoveryRequired || campaignUnavailable || !beginRequest()) return;
     setOrder(null);
     try {
       setQuote(await shopRequest<OrderQuote>("checkout/quote/", {
-        body: { apartment_id: apartmentId, window_id: windowId, items: cart.map(({ pack, quantity }) => ({ pack_id: pack.id, quantity })) } satisfies OrderInput,
+        body: {
+          apartment_id: apartmentId, window_id: windowId,
+          ...(selectedCampaign && { campaign_id: selectedCampaign.id }),
+          items: cart.map(({ pack, quantity }) => ({ pack_id: pack.id, quantity })),
+        } satisfies OrderInput,
       }));
     } catch (error) {
       if (error instanceof CheckoutError) handleConflict(error);
@@ -200,6 +280,7 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
     const request: Placement = pending ?? {
       apartment_id: quote.apartment_id,
       window_id: quote.window_id,
+      ...(quote.campaign_id !== undefined && { campaign_id: quote.campaign_id }),
       items: quote.items.map(({ pack_id, quantity }) => ({ pack_id, quantity })),
       quote_version: quote.quote_version,
       request_key: crypto.randomUUID(),
@@ -286,10 +367,23 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
       {loaded && !communities.length && <p>Ordering is available through an approved apartment community.</p>}
       {loaded && communities.length > 0 && !reviewing && !orderOpen && (
         <nav className="shop-navigation" aria-label="Shop sections">
+          {apartmentCampaigns.length > 0 && <a href="#resident-campaigns-title">Campaigns</a>}
           <a href="#resident-catalog-title">Catalog</a>
           <a href="#resident-cart-title">Cart ({cart.reduce((total, { quantity }) => total + quantity, 0)})</a>
           <a href="#resident-history-title">Orders</a>
         </nav>
+      )}
+      {!reviewing && !orderOpen && apartmentCampaigns.length > 0 && (
+        <ResidentCampaigns campaigns={apartmentCampaigns} selected={selectedCampaign?.id ?? null} editable={canEdit} choose={(campaign) => {
+          setWindowId(campaign.window_id);
+          setMessage("");
+        }} />
+      )}
+      {campaignError && communities.length > 0 && !orderOpen && !reviewing && (
+        <div className="shop-feedback">
+          <p>Group buying campaigns could not be refreshed.</p>
+          <button type="button" className="shop-outline" disabled={!online} onClick={() => setLoadCount((value) => value + 1)}>Refresh campaigns</button>
+        </div>
       )}
       {loaded && (communities.length > 0 || !!quote || !!order) && (
         <div className={reviewing || orderOpen ? "shop-layout shop-layout--focused" : "shop-layout"}>
@@ -335,10 +429,11 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
             {quote && (
               <>
                 <OrderTotals quote={quote} />
-                <p className="shop-muted">{pending ? "Reconnect and retry this same order to check the result." : "This stages your order. No payment is due now."}</p>
+                <p className="shop-muted">{pending ? "Reconnect and retry this same order to check the result." :
+                  quote.campaign_id ? "Complete payment from the order before the campaign cutoff." : "This stages your order. No payment is due now."}</p>
                 <div className="shop-buttons">
                   <button type="button" disabled={!online || busy} onClick={() => void submit()}>
-                    {busy ? "Submitting…" : pending ? "Retry same order" : "Place staged order"}
+                    {busy ? "Submitting…" : pending ? "Retry same order" : quote.campaign_id ? "Place campaign order" : "Place staged order"}
                   </button>
                   {!pending && (
                     <button type="button" className="shop-outline" disabled={busy} onClick={() => { setQuote(null); setMessage(""); }}>
@@ -352,7 +447,14 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
               <>
                 <p className="shop-order-status" role="status">{order.status === "staged" ? "Order staged" : "Order cancelled"}</p>
                 <OrderTotals quote={order} />
-                <p>No payment collected.</p>
+                {order.campaign_state && <p>Campaign status · {campaignLabel[order.campaign_state]}</p>}
+                <OrderCancellation order={order} online={online} key={"cancel-" + order.id + order.status} onCancelled={(next) => {
+                  setOrder(next);
+                  setHistory((current) => current?.map((entry) => entry.id === next.id ? next : entry) ?? current);
+                }} />
+                {order.campaign_id ? (
+                  <ResidentPayment order={order} key={order.id} refreshOrder={() => void showOrder(order.id)} />
+                ) : <p>No payment collected.</p>}
                 <div className="shop-buttons">
                   <button type="button" className="shop-outline" onClick={() => { setOrder(null); setMessage(""); }}>Back to shop</button>
                 </div>
@@ -392,7 +494,8 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
                 <label>
                   Delivery window
                   <select value={windowId ?? ""} disabled={!canEdit || windowsLoading || !windows.length} onChange={(event) => {
-                    setWindowId(Number(event.currentTarget.value) || null);
+                    const id = Number(event.currentTarget.value) || null;
+                    setWindowId(id);
                     setMessage("");
                   }}>
                     <option value="">Choose a window</option>
@@ -407,7 +510,9 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
                   </div>
                 )}
                 {online && !windowsLoading && !windowError && !windows.length && <p>No delivery windows are available.</p>}
-                <button type="submit" disabled={!canEdit || !cart.length || cartHasShortage || !windowIsCurrent || !!loadError || windowsLoading}>
+                {selectedCampaign && <p>Campaign #{selectedCampaign.id} applies to this delivery window.</p>}
+                {campaignUnavailable && <p>Campaign checkout for this window is closed or full. Choose another delivery window.</p>}
+                <button type="submit" disabled={!canEdit || !cart.length || cartHasShortage || !windowIsCurrent || !!loadError || windowsLoading || campaignUnavailable}>
                   {busy ? "Preparing quote…" : "Review order"}
                 </button>
               </form>
@@ -424,7 +529,8 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
               <li key={entry.id}>
                 <div>
                   <strong>Order #{entry.id}</strong>
-                  <p>{entry.status === "staged" ? "Staged" : "Cancelled"} · {formatPaise(entry.total_paise)}</p>
+                  <p>{entry.status === "staged" ? "Staged" : "Cancelled"} · {formatPaise(entry.total_paise)}
+                    {entry.campaign_state && " · " + campaignLabel[entry.campaign_state]}</p>
                 </div>
                 <button type="button" className="shop-outline" disabled={!online || busy || !!pending} aria-label={"View order " + entry.id} onClick={() => void showOrder(entry.id)}>View</button>
               </li>

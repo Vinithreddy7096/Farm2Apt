@@ -75,21 +75,35 @@ def reserve_stock(lot_id, quantity, request_key, *, actor=None):
 
 
 @transaction.atomic
-def finish_reservation(reservation_id, target, *, actor=None):
+def finish_reservation(reservation_id, target, *, actor=None, consume_quantity=None):
+    if target not in {Reservation.State.CONSUMED, Reservation.State.RELEASED}:
+        raise ValueError("Choose consumption or release for a reservation.")
     # Every writer locks the lot before locking or updating a reservation.
     current = get_object_or_404(Reservation.objects.only("lot_id"), pk=reservation_id)
     lot = lock_lot(current.lot_id)
     reservation = Reservation.objects.select_for_update().get(pk=reservation_id)
+    quantity = 0
+    if target == Reservation.State.CONSUMED:
+        quantity = reservation.quantity if consume_quantity is None else consume_quantity
+        if not 0 < quantity <= reservation.quantity:
+            raise InventoryConflict("The dispatch quantity exceeds the reservation.")
+        if quantity < reservation.quantity:
+            target = Reservation.State.PARTIAL
     if reservation.state == target:
+        if target == Reservation.State.PARTIAL and not lot.movements.filter(
+            action="consume", reference=str(reservation.pk), on_hand_delta=-quantity,
+        ).exists():
+            raise InventoryConflict("This reservation already fulfilled a different quantity.")
         return reservation
     if reservation.state != Reservation.State.ACTIVE:
         raise InventoryConflict("This reservation already has a different terminal state.")
-    consume = target == Reservation.State.CONSUMED
-    if consume and lot.restricted_at:
+    if quantity and lot.restricted_at:
         raise InventoryConflict("This lot is restricted and cannot be fulfilled.")
-    record_movement(lot, "consume" if consume else "release", reservation.pk,
-                    on_hand=-reservation.quantity if consume else 0,
-                    reserved=-reservation.quantity, actor=actor)
+    if quantity:
+        record_movement(lot, "consume", reservation.pk, on_hand=-quantity, reserved=-quantity, actor=actor)
+    unused = reservation.quantity - quantity
+    if unused:
+        record_movement(lot, "release", reservation.pk, reserved=-unused, actor=actor)
     reservation.state = target
     reservation.closed_at = timezone.now()
     reservation.save(update_fields=["state", "closed_at"])
@@ -102,6 +116,14 @@ def release_reservation(reservation_id, *, actor=None):
 
 def consume_reservation(reservation_id, *, actor=None):
     return finish_reservation(reservation_id, Reservation.State.CONSUMED, actor=actor)
+
+
+def settle_reservation(reservation_id, consumed_quantity, *, actor=None):
+    """Close a hold, consuming the dispatched portion and releasing the rest."""
+    quantity = normalized_quantity(consumed_quantity)
+    if quantity == 0:
+        return release_reservation(reservation_id, actor=actor)
+    return finish_reservation(reservation_id, Reservation.State.CONSUMED, actor=actor, consume_quantity=quantity)
 
 
 @transaction.atomic
@@ -160,6 +182,9 @@ def restrict_lot(lot_id, actor, reason):
 @transaction.atomic
 def trace_lot(code):
     lot = StockLot.objects.select_related("receipt__order").select_for_update(of=("self",)).get(code=code)
+    reservations = list(lot.reservations.order_by("pk").values_list(
+        "pk", "order_line__order_id", "order_line__order__fulfillment__state",
+    ))
     return {
         "lot_code": lot.code,
         "receipt_id": lot.receipt_id,
@@ -171,5 +196,9 @@ def trace_lot(code):
         "reserved": lot.reserved,
         "available": lot.available,
         "restricted_at": lot.restricted_at,
-        "reservation_ids": list(lot.reservations.order_by("pk").values_list("pk", flat=True)),
+        "reservation_ids": [reservation_id for reservation_id, _, _ in reservations],
+        "resident_orders": [
+            {"reservation_id": reservation_id, "order_id": order_id, "fulfillment_state": state}
+            for reservation_id, order_id, state in reservations if order_id is not None
+        ],
     }

@@ -46,6 +46,7 @@ class Reservation(models.Model):
         ACTIVE = "active", "Active"
         RELEASED = "released", "Released"
         CONSUMED = "consumed", "Consumed"
+        PARTIAL = "partial", "Partially consumed"
 
     lot = models.ForeignKey(StockLot, on_delete=models.PROTECT, related_name="reservations")
     request_key = models.UUIDField()

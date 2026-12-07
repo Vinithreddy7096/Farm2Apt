@@ -4,15 +4,17 @@ import ResidentShop from "../checkout/ResidentShop";
 import CoordinatorCommunities from "../communities/CoordinatorCommunities";
 import StaffCommunities from "../communities/StaffCommunities";
 import FarmerPortal from "../intake/FarmerPortal";
+import HandoffWorkspace from "../fulfillment/HandoffWorkspace";
+import FinanceReconciliation from "../payments/FinanceReconciliation";
 import ProcurementWorkspace from "../procurement/ProcurementWorkspace";
-import WarehouseReceiving from "../warehouse/WarehouseReceiving";
+import WarehouseWorkspace from "../warehouse/WarehouseWorkspace";
 import { Brand } from "./frames";
 import { workspaceFromPath, workspacePath } from "./routes";
+import "./phase5.css";
 
 interface WorkspaceDefinition {
   label: string;
-  Page?: ComponentType<{ heading: "h1" | "h2" }>;
-  description?: string;
+  Page: ComponentType<{ heading: "h1" | "h2" }>;
 }
 
 const pages: Record<string, WorkspaceDefinition> = {
@@ -20,10 +22,10 @@ const pages: Record<string, WorkspaceDefinition> = {
   coordinator: { label: "Collection handoff", Page: CoordinatorCommunities },
   farmer: { label: "Supplier workspace", Page: FarmerPortal },
   procurement: { label: "Procurement", Page: ProcurementWorkspace },
-  warehouse: { label: "Warehouse receipts", Page: WarehouseReceiving },
+  warehouse: { label: "Warehouse receipts", Page: WarehouseWorkspace },
   resident: { label: "Resident workspace", Page: ResidentShop },
-  driver: { label: "Delivery stops", description: "Review delivery windows and stop handoffs." },
-  finance: { label: "Finance and analytics", description: "Review payment, refund and settlement records." },
+  driver: { label: "Delivery stops", Page: HandoffWorkspace },
+  finance: { label: "Finance and analytics", Page: FinanceReconciliation },
 };
 
 interface WorkspaceProps {
@@ -112,15 +114,10 @@ export default function Workspace({ identity, busy, onLogout, children }: Worksp
             </section>
           )}
           {roles.filter((role) => role === current || visited.has(role)).map((role) => {
-            const { label, Page, description } = pages[role];
+            const { Page } = pages[role];
             return (
               <div key={role} hidden={role !== current}>
-                {Page ? <Page heading="h1" /> : (
-                  <section className="card workspace-empty">
-                    <h1>{label}</h1>
-                    <p>{description}</p>
-                  </section>
-                )}
+                <Page heading="h1" />
               </div>
             );
           })}

@@ -124,3 +124,10 @@
   .shop-header { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
   .shop-buttons > button:first-child { flex: 1 1 auto; }
 }
+
+.shop-policy { color: #4b5d51; font-size: .9rem; }
+.shop-cancel { margin-top: 1rem; padding: .75rem; border: 1px solid #e3d6c2; border-radius: .55rem; background: #fffaf2; }
+.shop-cancel p { margin-top: 0; }
+.shop-cancel [role="alert"] { color: #8b271d; margin-top: .5rem; }
+.shop-cancel > button, .shop-cancel .shop-buttons { margin-top: .6rem; }
+.shop-danger { background: #a43a32; border-color: #a43a32; color: #fff; }

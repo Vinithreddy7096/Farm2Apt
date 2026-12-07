@@ -10,6 +10,8 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from accounts.models import Apartment, ApartmentMembership, User
+from campaigns.models import Campaign
+from campaigns.serializers import campaign_terms
 from catalog.services import checkout_packs, complete_packs, product_lots
 from communities.models import DeliveryWindow
 from inventory.services import InventoryConflict, release_reservation, reserve_stock
@@ -102,11 +104,45 @@ def _lines_and_allocation(items, *, lock):
     } for pack in (packs[item["pack_id"]] for item in items)], planned
 
 
-def _quote(resident, apartment_id, window_id, items, *, lock):
+def _campaign_for_checkout(resident, campaign_id, apartment_id, window_id, *, lock):
+    if campaign_id is None:
+        return None
+    if not settings.PAYMENT_SIMULATION_ENABLED:
+        raise PermissionDenied("Campaign checkout is disabled.")
+    if not ApartmentMembership.objects.filter(
+        user=resident, apartment_id=apartment_id, active=True, apartment__pilot_approved=True,
+    ).exists():
+        raise PermissionDenied("Checkout requires an approved apartment membership.")
+    campaigns = Campaign.objects.all()
+    if lock:
+        campaigns = campaigns.select_for_update()
+    campaign = get_object_or_404(campaigns, pk=campaign_id)
+    if (campaign.apartment_id, campaign.window_id) != (apartment_id, window_id):
+        raise PermissionDenied("The campaign does not belong to this apartment and window.")
+    if campaign.state != Campaign.State.OPEN or campaign.cutoff_at <= timezone.now():
+        raise CheckoutConflict("campaign_unavailable", "This campaign has closed.")
+    if campaign.orders.filter(status=Order.Status.STAGED).count() >= campaign.capacity_orders:
+        raise CheckoutConflict("campaign_full", "This campaign has reached its order capacity.")
+    return campaign
+
+
+def _quote(resident, apartment_id, window_id, items, *, lock, campaign_id=None):
+    campaign = _campaign_for_checkout(resident, campaign_id, apartment_id, window_id, lock=lock)
     apartment, window = _apartment_and_window(resident, apartment_id, window_id, lock=lock)
+    if campaign is None:
+        # Cancelled or missed campaigns hand the window back to regular checkout.
+        states = set(Campaign.objects.filter(
+            window=window, state__in=[Campaign.State.OPEN, Campaign.State.QUALIFIED],
+        ).values_list("state", flat=True))
+        if Campaign.State.OPEN in states:
+            raise CheckoutConflict("campaign_required", "Choose the campaign for this collection window.")
+        if states:
+            raise CheckoutConflict("campaign_unavailable", "The group order for this collection window has closed.")
     lines, allocation = _lines_and_allocation(items, lock=lock)
     if window.starts_at <= timezone.now():
         raise _window_unavailable()
+    if campaign and campaign.cutoff_at <= timezone.now():
+        raise CheckoutConflict("campaign_unavailable", "This campaign has closed.")
     subtotal = sum(line["line_total_paise"] for line in lines)
     data = {
         "apartment_id": apartment.pk,
@@ -119,21 +155,26 @@ def _quote(resident, apartment_id, window_id, items, *, lock):
         "delivery_fee_paise": window.delivery_fee_paise,
         "total_paise": subtotal + window.delivery_fee_paise,
     }
+    if campaign:
+        data.update(campaign_id=campaign.pk, campaign=campaign_terms(campaign))
     data["quote_version"] = _digest(data)
     return data, allocation, window
 
 
-def quote_checkout(resident, apartment_id, window_id, items):
+def quote_checkout(resident, apartment_id, window_id, items, campaign_id=None):
     _require_checkout()
-    data, _, _ = _quote(resident, apartment_id, window_id, items, lock=False)
+    data, _, _ = _quote(resident, apartment_id, window_id, items, lock=False, campaign_id=campaign_id)
     return data
 
 
 @transaction.atomic
-def place_order(resident, apartment_id, window_id, items, request_key, quote_version):
-    fingerprint = _digest({
+def place_order(resident, apartment_id, window_id, items, request_key, quote_version, campaign_id=None):
+    terms = {
         "apartment_id": apartment_id, "window_id": window_id, "items": items, "quote_version": quote_version,
-    })
+    }
+    if campaign_id is not None:
+        terms["campaign_id"] = campaign_id
+    fingerprint = _digest(terms)
     # This row serializes a resident's retries even before their first order exists.
     locked_resident = User.objects.select_for_update(no_key=True).get(pk=resident.pk)
     if not locked_resident.is_active:
@@ -145,11 +186,12 @@ def place_order(resident, apartment_id, window_id, items, request_key, quote_ver
         return existing, False
 
     _require_checkout()
-    quote, allocation, window = _quote(locked_resident, apartment_id, window_id, items, lock=True)
+    quote, allocation, window = _quote(locked_resident, apartment_id, window_id, items, lock=True, campaign_id=campaign_id)
     if quote["quote_version"] != quote_version:
         raise CheckoutConflict("quote_changed", "Your checkout terms changed. Review the updated quote.", quote=quote)
     order = Order.objects.create(
         resident=locked_resident, apartment_id=apartment_id, apartment_name=quote["apartment_name"], window=window,
+        campaign_id=campaign_id,
         starts_at=window.starts_at, ends_at=window.ends_at, request_key=request_key, request_fingerprint=fingerprint,
         quote_version=quote_version, subtotal_paise=quote["subtotal_paise"], delivery_fee_paise=quote["delivery_fee_paise"],
         total_paise=quote["total_paise"],
@@ -168,9 +210,29 @@ def place_order(resident, apartment_id, window_id, items, request_key, quote_ver
 
 @transaction.atomic
 def cancel_order(order_id, actor, reason):
+    source = get_object_or_404(Order.objects.only("campaign_id"), pk=order_id)
+    if source.campaign_id:
+        Campaign.objects.select_for_update().get(pk=source.campaign_id)
     order = get_object_or_404(Order.objects.select_for_update(), pk=order_id)
     if order.status == Order.Status.CANCELLED:
         return order
+    if order.campaign_id:
+        from fulfillment.models import Fulfillment
+        from payments.models import PaymentAttempt
+        from payments.services import PaymentConflict, enqueue_refund
+
+        shipment = getattr(order, "fulfillment", None)
+        if shipment and shipment.state in (Fulfillment.State.DISPATCHED, Fulfillment.State.DELIVERED, Fulfillment.State.FAILED):
+            raise CheckoutConflict("already_dispatched", "Use the fulfillment handoff process for a dispatched order.")
+
+        capture = PaymentAttempt.objects.select_for_update().filter(order=order, status="captured").first()
+        # Refund only the captured balance that no earlier refund intent already covers.
+        outstanding = capture.amount_paise - sum(capture.refunds.values_list("amount_paise", flat=True)) if capture else 0
+        if outstanding > 0:
+            try:
+                enqueue_refund(order, "order-cancelled", outstanding, reason)
+            except PaymentConflict as exc:
+                raise CheckoutConflict("refund_conflict", str(exc)) from exc
     # Concurrent cancellations use the same lot ordering as checkout.
     lines = order.items.select_related("reservation").order_by("reservation__lot_id", "reservation_id")
     try:
@@ -184,3 +246,29 @@ def cancel_order(order_id, actor, reason):
     order.cancellation_reason = reason
     order.save(update_fields=["status", "cancelled_at", "cancelled_by", "cancellation_reason"])
     return order
+
+
+SELF_SERVICE_REASON = "Cancelled by the resident before the campaign cutoff."
+
+
+@transaction.atomic
+def cancel_own_order(order_id, resident, reason=None):
+    """Resident self-service cancellation. It closes at the campaign cutoff, whether or not the sweep has run."""
+    reason = reason or SELF_SERVICE_REASON
+    source = get_object_or_404(Order.objects.only("campaign_id"), pk=order_id, resident=resident)
+    if source.campaign_id is None:
+        raise CheckoutConflict("self_service_unavailable", "Contact support to cancel this order.")
+    # Same lock order as cutoff, payment, and fulfillment: campaign, then order.
+    campaign = Campaign.objects.select_for_update().get(pk=source.campaign_id)
+    order = Order.objects.select_for_update().get(pk=order_id)
+    if order.status == Order.Status.CANCELLED:
+        if order.cancelled_by_id == resident.pk and order.cancellation_reason == reason:
+            return order
+        raise CheckoutConflict("already_cancelled", "This order was already cancelled.")
+    if not self_service_open(campaign, timezone.now()):
+        raise CheckoutConflict("cancellation_closed", "Cancellation closed at the campaign cutoff. Contact support for help.")
+    return cancel_order(order_id, resident, reason)
+
+
+def self_service_open(campaign, now):
+    return campaign.state == Campaign.State.OPEN and now < campaign.cutoff_at

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { intakeRequest } from "../api/intake";
+import HandoffWorkspace from "../fulfillment/HandoffWorkspace";
 import { communityError, formatWindow, type AssignedCommunity } from "./community";
 import "./communities.css";
 
@@ -41,6 +42,7 @@ export default function CoordinatorCommunities({ heading: Heading = "h1" }: { he
           ) : <p className="intake-muted">No upcoming handoff windows.</p>}
         </section>
       ))}
+      <HandoffWorkspace heading="h2" coordinator />
     </section>
   );
 }

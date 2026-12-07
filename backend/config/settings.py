@@ -9,6 +9,9 @@ if ENVIRONMENT not in {"development", "test", "staging", "production"}:
 LOCAL = ENVIRONMENT in {"development", "test"}
 DEBUG = ENVIRONMENT == "development"
 STAGED_CHECKOUT_ENABLED = LOCAL or (ENVIRONMENT == "staging" and os.getenv("STAGED_CHECKOUT_ENABLED") == "1")
+PAYMENT_SIMULATION_ENABLED = LOCAL
+NOTIFICATION_SIMULATION_ENABLED = LOCAL
+SIMULATED_PAYMENT_WEBHOOK_SECRET = os.getenv("SIMULATED_PAYMENT_WEBHOOK_SECRET", "")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
     "local-development-key-not-for-deployed-environments" if LOCAL else ""
 )
@@ -34,6 +37,10 @@ INSTALLED_APPS = [
     "catalog",
     "communities",
     "orders",
+    "campaigns",
+    "payments",
+    "notifications",
+    "fulfillment",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [
