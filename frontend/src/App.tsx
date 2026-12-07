@@ -1,28 +1,14 @@
 import { useAuth0 } from "@auth0/auth0-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { getIdentity, signIn, signInWithAuth0, signOut, type Identity } from "./api/session";
-import ResidentShop from "./checkout/ResidentShop";
+import { getIdentity, signIn, signInWithAuth0, signOut, WorkspaceAccessError, type Identity } from "./api/session";
 import useOnline from "./checkout/useOnline";
-import CoordinatorCommunities from "./communities/CoordinatorCommunities";
-import StaffCommunities from "./communities/StaffCommunities";
-import FarmerPortal from "./intake/FarmerPortal";
 import LandingPage, { signInRequested } from "./landing/LandingPage";
-import ProcurementWorkspace from "./procurement/ProcurementWorkspace";
-import WarehouseReceiving from "./warehouse/WarehouseReceiving";
+import { SignInFrame } from "./workspace/frames";
+import { workspaceFromPath, workspacePath, workspaceSignInTitle } from "./workspace/routes";
+import Workspace from "./workspace/Workspace";
 
 const query = new URLSearchParams(window.location.search);
 const auth0Callback = query.has("state") && (query.has("code") || query.has("error"));
-
-const views: Record<string, { title: string; description: string }> = {
-  resident: { title: "Resident workspace", description: "Browse packs and check your apartment’s collection window." },
-  farmer: { title: "Supplier workspace", description: "Review your supplier profile and prepare pack availability." },
-  procurement: { title: "Supplier approvals", description: "Review suppliers and availability submissions." },
-  coordinator: { title: "Collection handoff", description: "Review handoffs for your assigned apartments." },
-  apartment_operator: { title: "Apartment operations", description: "Review participating apartments and coordinator assignments." },
-  warehouse: { title: "Warehouse receipts", description: "Review expected stock and record receiving discrepancies." },
-  driver: { title: "Delivery stops", description: "Review delivery windows and stop handoffs." },
-  finance: { title: "Finance and analytics", description: "Review payment, refund and settlement records." },
-};
 
 interface ShellProps {
   identity: Identity | null | undefined;
@@ -36,45 +22,39 @@ interface ShellProps {
 
 function AppShell({ identity, error, busy, authLoading, signInPanel, onRetry, onLogout }: ShellProps) {
   const online = useOnline();
-  const visibleRoles = identity?.roles.filter((role) => role in views) ?? [];
-  return (
+  const feedback = (
     <>
-      <header>
-        <strong>Farm to Apartment</strong>
-        {identity && <button className="secondary" disabled={busy} onClick={onLogout}>Sign out</button>}
-      </header>
-      <main className={visibleRoles.some((role) => ["resident", "procurement", "warehouse", "apartment_operator"].includes(role)) ? "workspace-wide" : undefined}>
-        {!online && <p className="connection-notice" role="status">You’re offline. Connect to sign in or submit an order.</p>}
-        {!identity && <p className="signin-back"><a href="/">Back to home</a></p>}
-        {error && <p role="alert" className="error">{error}</p>}
-        {(authLoading || identity === undefined) && (error
-          ? <button onClick={onRetry}>Retry</button>
-          : <p role="status">Checking your session…</p>)}
-        {identity === null && signInPanel}
-        {identity && visibleRoles.length === 0 && (
-          <section className="card">
-            <h1>No workspace assigned</h1>
-            <p>Your account is signed in, but it does not yet have a workspace. Contact an administrator for access.</p>
-          </section>
-        )}
-        {identity && visibleRoles.map((role, index) => {
-          const heading = index === 0 ? "h1" : "h2";
-          const Heading = heading;
-          if (role === "resident") return <ResidentShop key={identity.id} heading={heading} />;
-          if (role === "coordinator") return <CoordinatorCommunities key={"coordinator-" + identity.id} heading={heading} />;
-          if (role === "apartment_operator") return <StaffCommunities key={"apartment_operator-" + identity.id} heading={heading} />;
-          if (role === "farmer") return <FarmerPortal key={`${role}-${identity.id}`} heading={heading} />;
-          if (role === "procurement") return <ProcurementWorkspace key={`${role}-${identity.id}`} heading={heading} />;
-          if (role === "warehouse") return <WarehouseReceiving key={`${role}-${identity.id}`} heading={heading} />;
-          const { title, description } = views[role];
-          return <section className="card" key={role}><Heading>{title}</Heading><p>{description}</p></section>;
-        })}
-      </main>
+      {!online && <p className="connection-notice" role="status">You’re offline. Connect to sign in or submit an order.</p>}
+      {error && <p role="alert" className="error">{error}</p>}
     </>
+  );
+  if (identity) return <Workspace key={identity.id} identity={identity} busy={busy} onLogout={onLogout}>{feedback}</Workspace>;
+
+  return (
+    <SignInFrame>
+      {feedback}
+      {(authLoading || identity === undefined) && (error
+        ? <button type="button" onClick={onRetry}>Retry</button>
+        : <p role="status">Checking your session…</p>)}
+      {identity === null && signInPanel}
+    </SignInFrame>
   );
 }
 
-function Auth0App() {
+type AuthMethod = "google" | "login" | "signup";
+
+function authEntryOrigin() {
+  const configured = import.meta.env.DEV && import.meta.env.VITE_AUTH0_LOCAL_ORIGIN;
+  if (configured && URL.canParse(configured)) {
+    const origin = new URL(configured);
+    if (["http:", "https:"].includes(origin.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname)) {
+      return origin.origin;
+    }
+  }
+  return window.location.origin;
+}
+
+export default function App({ auth0Enabled = true }: { auth0Enabled?: boolean }) {
   const {
     error: auth0Error,
     getAccessTokenSilently,
@@ -86,93 +66,69 @@ function Auth0App() {
   const [identity, setIdentity] = useState<Identity | null>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const authLoading = auth0Enabled && auth0Loading;
+  const usingAuth0 = auth0Enabled && isAuthenticated;
+  const entryOrigin = authEntryOrigin();
 
   const refresh = useCallback(async () => {
     setError("");
     try {
       let user = await getIdentity();
-      if (!user && isAuthenticated) {
-        await signInWithAuth0(await getAccessTokenSilently());
+      if (!user && usingAuth0) {
+        await signInWithAuth0(await getAccessTokenSilently(), workspaceFromPath());
         user = await getIdentity();
         if (!user) throw new Error("Your session could not be opened.");
       }
       setIdentity(user);
-    } catch {
-      setError("Could not check your session. Try again.");
+    } catch (cause) {
+      if (cause instanceof WorkspaceAccessError) {
+        setIdentity(null);
+        setError(cause.message);
+      } else {
+        setError("Could not check your session. Try again.");
+      }
     }
-  }, [getAccessTokenSilently, isAuthenticated]);
+  }, [getAccessTokenSilently, usingAuth0]);
 
-  useEffect(() => {
-    if (!auth0Loading) void refresh();
-  }, [auth0Loading, refresh]);
-
-  async function handleAuth0SignIn(screenHint: "login" | "signup") {
+  const startSignIn = useCallback(async (method: AuthMethod) => {
     setBusy(true);
     setError("");
+    const workspace = workspaceFromPath();
+    const returnTo = workspace ? workspacePath(workspace) : "/";
     try {
-      await loginWithRedirect({ authorizationParams: { screen_hint: screenHint } });
+      if (entryOrigin !== window.location.origin) {
+        const destination = new URL(returnTo, entryOrigin);
+        destination.searchParams.set("sign-in", method);
+        window.location.assign(destination);
+        return;
+      }
+      await loginWithRedirect({
+        authorizationParams: {
+          screen_hint: method === "signup" ? "signup" : "login",
+          ...(method === "google" && { connection: "google-oauth2" }),
+          ...(usingAuth0 && { prompt: "login" }),
+        },
+        appState: { returnTo },
+      });
     } catch (cause) {
       setBusy(false);
-      setError(cause instanceof Error ? cause.message : "Could not start Auth0 sign-in.");
-    }
-  }
-
-  async function handleLogout() {
-    setBusy(true);
-    setError("");
-    try {
-      await signOut();
       setIdentity(null);
-      await logout({ logoutParams: { returnTo: window.location.origin } });
-    } catch {
-      setBusy(false);
-      setError("Could not sign out. Try again.");
+      setError(cause instanceof Error ? cause.message : "Could not start sign-in. Try again.");
     }
-  }
+  }, [entryOrigin, loginWithRedirect, usingAuth0]);
 
-  if (!signInRequested && !auth0Callback && !isAuthenticated && !identity) return <LandingPage />;
-
-  return (
-    <AppShell
-      identity={identity}
-      error={error || (auth0Error && !identity ? "Could not complete Auth0 sign-in. Try again." : "")}
-      busy={busy}
-      authLoading={auth0Loading}
-      onRetry={() => void refresh()}
-      onLogout={() => void handleLogout()}
-      signInPanel={
-        <section className="card signin">
-          <h1>Sign in</h1>
-          <p>Sign in or create an account securely with Auth0.</p>
-          <div className="auth-actions">
-            <button disabled={busy} onClick={() => void handleAuth0SignIn("login")}>
-              {busy ? "Opening Auth0…" : "Sign in"}
-            </button>
-            <button className="secondary auth-secondary" disabled={busy} onClick={() => void handleAuth0SignIn("signup")}>
-              Create account
-            </button>
-          </div>
-        </section>
-      }
-    />
-  );
-}
-
-function LocalApp() {
-  const [identity, setIdentity] = useState<Identity | null>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const refresh = useCallback(async () => {
-    setError("");
-    try {
-      setIdentity(await getIdentity());
-    } catch {
-      setError("Could not check your session. Try again.");
+  useEffect(() => {
+    if (authLoading) return;
+    const url = new URL(window.location.href);
+    const method = url.searchParams.get("sign-in");
+    if (auth0Enabled && (method === "google" || method === "login" || method === "signup")) {
+      url.searchParams.delete("sign-in");
+      window.history.replaceState(window.history.state, "", url);
+      void startSignIn(method);
+    } else {
+      void refresh();
     }
-  }, []);
-
-  useEffect(() => { void refresh(); }, [refresh]);
+  }, [authLoading, auth0Enabled, refresh, startSignIn]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -180,7 +136,7 @@ function LocalApp() {
     setBusy(true);
     setError("");
     try {
-      await signIn(String(fields.get("username")), String(fields.get("password")));
+      await signIn(String(fields.get("username")), String(fields.get("password")), workspaceFromPath());
       const user = await getIdentity();
       if (!user) throw new Error("Your session could not be opened.");
       setIdentity(user);
@@ -197,6 +153,7 @@ function LocalApp() {
     try {
       await signOut();
       setIdentity(null);
+      if (usingAuth0) await logout({ logoutParams: { returnTo: window.location.origin } });
     } catch {
       setError("Could not sign out. Try again.");
     } finally {
@@ -204,29 +161,52 @@ function LocalApp() {
     }
   }
 
-  if (!signInRequested && !identity) return <LandingPage />;
+  const workspace = workspaceFromPath();
+  if (!signInRequested && !workspace && !(auth0Enabled && auth0Callback) && !usingAuth0 && !identity) return <LandingPage />;
+  const allowSignup = !workspace || workspace === "resident" || workspace === "farmer";
 
   return (
     <AppShell
       identity={identity}
-      error={error}
+      error={error || (auth0Enabled && auth0Error && !identity ? "Could not complete Auth0 sign-in. Try again." : "")}
       busy={busy}
+      authLoading={authLoading}
       onRetry={() => void refresh()}
       onLogout={() => void handleLogout()}
       signInPanel={
         <section className="card signin">
-          <h1>Sign in</h1>
-          <form onSubmit={handleSubmit}>
-            <label>Username<input name="username" autoComplete="username" required maxLength={150} /></label>
-            <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-            <button disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"}</button>
-          </form>
+          <h1>{workspaceSignInTitle(workspace)}</h1>
+          {!allowSignup && <p>Use the account assigned to this workspace.</p>}
+          <div className="auth-actions">
+            <button className="auth-google" type="button" disabled={!auth0Enabled || busy} onClick={() => void startSignIn("google")}>
+              <img src="/branding/google-g.png" alt="" width="18" height="18" />
+              Continue with Google
+            </button>
+            {!auth0Enabled && <p className="auth-note">Google sign-in is unavailable in this preview.</p>}
+          </div>
+          {import.meta.env.DEV ? (
+            <>
+              <p className="auth-divider">or use a local account</p>
+              <form className="auth-password" onSubmit={handleSubmit}>
+                <label>Username<input name="username" autoComplete="username" required maxLength={150} /></label>
+                <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+                <button disabled={busy} type="submit">{busy ? "Signing in…" : "Sign in"}</button>
+              </form>
+            </>
+          ) : (
+            <div className="auth-actions">
+              <button className="secondary auth-secondary" type="button" disabled={busy} onClick={() => void startSignIn("login")}>
+                Other sign-in options
+              </button>
+              {allowSignup && (
+                <button className="secondary auth-secondary" type="button" disabled={busy} onClick={() => void startSignIn("signup")}>
+                  Create account
+                </button>
+              )}
+            </div>
+          )}
         </section>
       }
     />
   );
-}
-
-export default function App({ auth0Enabled = true }: { auth0Enabled?: boolean }) {
-  return auth0Enabled ? <Auth0App /> : <LocalApp />;
 }

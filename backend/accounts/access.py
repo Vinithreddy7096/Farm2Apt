@@ -1,6 +1,7 @@
 from .models import Apartment, ApartmentMembership, CoordinatorAssignment, SupplierProfile
 
 STAFF_ROLES = frozenset({"procurement", "apartment_operator", "warehouse", "driver", "finance"})
+WORKSPACE_ROLES = STAFF_ROLES | {"farmer", "resident", "coordinator"}
 
 
 def has_active_identity(user):
@@ -34,16 +35,23 @@ def can_access_apartment(user, apartment_id):
     return has_active_identity(user) and apartment_scope(user, staff_roles(user)).filter(pk=apartment_id).exists()
 
 
-def identity(user):
+def workspace_roles(user):
+    if not has_active_identity(user):
+        return set()
     roles = staff_roles(user)
-    suppliers = list(supplier_scope(user, roles).order_by("pk").values_list("pk", flat=True))
-    apartments = list(apartment_scope(user, roles).order_by("pk").values_list("pk", flat=True))
     if SupplierProfile.objects.filter(user=user, active=True).exists():
         roles.add("farmer")
     if ApartmentMembership.objects.filter(user=user, active=True).exists():
         roles.add("resident")
     if CoordinatorAssignment.objects.filter(user=user, active=True).exists():
         roles.add("coordinator")
+    return roles
+
+
+def identity(user):
+    roles = workspace_roles(user)
+    suppliers = list(supplier_scope(user, roles).order_by("pk").values_list("pk", flat=True))
+    apartments = list(apartment_scope(user, roles).order_by("pk").values_list("pk", flat=True))
     return {
         "id": user.pk,
         "roles": sorted(roles),

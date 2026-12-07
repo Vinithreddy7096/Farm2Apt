@@ -52,7 +52,7 @@ test("real staged checkout survives a lost response and staff cancellation resto
     await buyer.getByRole("button", { name: "Catalog", exact: true }).click();
     await buyer.getByLabel("Product name", { exact: true }).fill(name);
     await buyer.getByRole("button", { name: "Create product" }).click();
-    await buyer.getByLabel("Received lot").selectOption(String(receipt.lot.id));
+    await buyer.getByRole("combobox", { name: /^Received lot/ }).selectOption(String(receipt.lot.id));
     await buyer.getByLabel("Matching company product").selectOption({ label: name + " (kg)" });
     await buyer.getByRole("button", { name: "Map lot" }).click();
     await expect(buyer.getByText("Stock lot mapped to the company product.", { exact: true })).toBeVisible();

@@ -46,7 +46,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate" && url.pathname === shell) {
+  if (request.mode === "navigate" && (url.pathname === shell || url.pathname.startsWith("/workspaces/"))) {
     event.respondWith(fetch(request).catch(async () => {
       const cache = await caches.open(cacheName);
       return await cache.match(shell) ?? Response.error();

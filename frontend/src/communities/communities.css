@@ -1,9 +1,3 @@
-.community-workspace {
-  padding: clamp(.65rem, 2vw, 1.25rem);
-  background: #edf6ea;
-  border-radius: 1rem;
-}
-
 .community-workspace > .intake-heading p {
   margin: 0;
 }
@@ -11,6 +5,7 @@
 .community-directory form {
   margin: 0;
 }
+.community-search { padding-top: .75rem; border-top: 1px solid var(--intake-outline); font-size: .9rem; }
 
 .community-records {
   display: grid;
@@ -60,14 +55,14 @@
   overflow-wrap: anywhere;
 }
 
-.community-select[aria-pressed="true"] {
-  background: #e3eee3;
+.community-workspace .community-select[aria-pressed="true"] {
+  background: #e8efdc;
   border-color: #24563e;
   box-shadow: inset 0 0 0 1px #24563e;
 }
 
 .intake .community-section {
-  background: #f3f8f1;
+  background: #f4f8ef;
 }
 
 .community-section h3 {

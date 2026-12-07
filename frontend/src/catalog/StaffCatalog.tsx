@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { intakeRequest, units, type Unit } from "../api/intake";
 import { formatRate, parseRate, staffError, writeStaff } from "../api/procurement";
 import "./staffCatalog.css";
@@ -84,6 +84,8 @@ function PackEditor({ catalog, pack, busy, submit, close }: {
 
 export default function StaffCatalog({ heading: Heading = "h1" }: { heading?: "h1" | "h2" }) {
   const [catalog, setCatalog] = useState<Catalog>();
+  const [search, setSearch] = useState("");
+  const [publication, setPublication] = useState("all");
   const [editingId, setEditingId] = useState<number>();
   const [lotId, setLotId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -158,6 +160,11 @@ export default function StaffCatalog({ heading: Heading = "h1" }: { heading?: "h
   }
 
   const selectedLot = catalog?.unmapped_lots.find((lot) => String(lot.id) === lotId);
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const visiblePacks = catalog?.packs.filter((pack) => (
+    (publication === "all" || pack.published === (publication === "published")) &&
+    [pack.name, pack.product_name].some((name) => name.toLocaleLowerCase().includes(searchTerm))
+  )) ?? [];
 
   return (
     <section className="intake staff-catalog">
@@ -171,84 +178,107 @@ export default function StaffCatalog({ heading: Heading = "h1" }: { heading?: "h
       {!catalog && !loadError && <p role="status">Loading catalog…</p>}
       {catalog && (
         <>
+          <nav className="catalog-tools" aria-label="Catalog actions">
+            <a href="#catalog-new-product">New product</a>
+            <a href="#catalog-map-lot">Map stock</a>
+            <a href="#catalog-new-pack">New pack</a>
+          </nav>
           <div className="staff-catalog-columns">
-            <section className="intake-card">
-              <h2>Add a company product</h2>
-              <form onSubmit={submitProduct}>
-                <fieldset className="intake-fields" disabled={busy}>
-                  <label>Product name<input name="name" required maxLength={120} /></label>
-                  <label>Public description<textarea name="description" maxLength={600} rows={3} /></label>
-                  <label>Base inventory unit
-                    <select name="unit" defaultValue="kg">{units.map((unit) => <option key={unit}>{unit}</option>)}</select>
-                  </label>
-                  <div><button type="submit">Create product</button></div>
-                </fieldset>
-              </form>
-            </section>
-            <section className="intake-card">
-              <h2>Map a received lot</h2>
-              <p className="intake-muted">Review the receipt label and choose the company product it represents.</p>
-              {catalog.unmapped_lots.length === 0 ? <p>There are no unmapped lots.</p> : (
-                <form onSubmit={submitMapping}>
-                  <fieldset className="intake-fields" disabled={busy}>
-                    <label>Received lot
-                      <select name="lot_id" required value={lotId} onChange={(event) => setLotId(event.target.value)}>
-                        <option value="" disabled>Select a lot</option>
-                        {catalog.unmapped_lots.map((lot) => (
-                          <option key={lot.id} value={lot.id}>{lot.code} · {lot.received_as} ({lot.unit})</option>
-                        ))}
+            <section className="intake-card catalog-list">
+              <h2>Pack listings</h2>
+              {catalog.packs.length === 0 ? <p>There are no sellable packs yet.</p> : (
+                <>
+                  <div className="catalog-filters">
+                    <label>Find a pack
+                      <input type="search" placeholder="Product or pack name" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+                    </label>
+                    <label>Publication status
+                      <select value={publication} onChange={(event) => setPublication(event.currentTarget.value)}>
+                        <option value="all">All packs</option>
+                        <option value="published">Published</option>
+                        <option value="draft">Draft</option>
                       </select>
                     </label>
-                    <label>Matching company product
-                      <select name="product_id" key={lotId} required disabled={!selectedLot} defaultValue="">
-                        <option value="" disabled>Select a product</option>
-                        {catalog.products.filter((product) => product.unit === selectedLot?.unit).map((product) => (
-                          <option key={product.id} value={product.id}>{product.name} ({product.unit})</option>
-                        ))}
-                      </select>
-                    </label>
-                    {selectedLot && !catalog.products.some((product) => product.unit === selectedLot.unit) &&
-                      <p>Create a company product with base unit {selectedLot.unit} before mapping this lot.</p>}
-                    <div><button type="submit" disabled={!selectedLot}>Map lot</button></div>
-                  </fieldset>
-                </form>
+                  </div>
+                  {visiblePacks.length === 0 && <p role="status">No packs match these filters.</p>}
+                  <ul className="staff-catalog-packs">
+                    {visiblePacks.map((pack) => (
+                      <li key={pack.id}>
+                        <div className="intake-heading">
+                          <div>
+                            <h3>{pack.product_name}</h3>
+                            <p>{pack.name} · {pack.inventory_quantity} {pack.unit} per pack</p>
+                            <p className="intake-muted">{pack.available_packs} available for a single order line</p>
+                          </div>
+                          <strong className="catalog-price">{formatRate(pack.price_paise)}</strong>
+                        </div>
+                        <div className="intake-actions catalog-list-actions">
+                          <span className={"intake-status" + (pack.published ? " intake-status--approved" : "")}>
+                            {pack.published ? "Published" : "Draft"}
+                          </span>
+                          <button type="button" className="staff-outline" disabled={busy || editingId === pack.id}
+                            aria-label={"Edit " + pack.name + " of " + pack.product_name} onClick={() => setEditingId(pack.id)}>Edit pack</button>
+                        </div>
+                        {editingId === pack.id && (
+                          <PackEditor key={pack.price_version} catalog={catalog} pack={pack} busy={busy} submit={submitPack}
+                            close={() => setEditingId(undefined)} />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </section>
+            <div className="catalog-editors">
+              <section className="intake-card" aria-labelledby="catalog-new-product">
+                <h2 id="catalog-new-product" tabIndex={-1}>Add a company product</h2>
+                <form onSubmit={submitProduct}>
+                  <fieldset className="intake-fields" disabled={busy}>
+                    <label>Product name<input name="name" required maxLength={120} /></label>
+                    <label>Public description<textarea name="description" maxLength={600} rows={3} /></label>
+                    <label>Base inventory unit
+                      <select name="unit" defaultValue="kg">{units.map((unit) => <option key={unit}>{unit}</option>)}</select>
+                    </label>
+                    <div><button type="submit">Create product</button></div>
+                  </fieldset>
+                </form>
+              </section>
+              <section className="intake-card" aria-labelledby="catalog-map-lot">
+                <h2 id="catalog-map-lot" tabIndex={-1}>Map a received lot</h2>
+                <p className="intake-muted">Review the receipt label and choose the company product it represents.</p>
+                {catalog.unmapped_lots.length === 0 ? <p>There are no unmapped lots.</p> : (
+                  <form onSubmit={submitMapping}>
+                    <fieldset className="intake-fields" disabled={busy}>
+                      <label>Received lot
+                        <select name="lot_id" required value={lotId} onChange={(event) => setLotId(event.target.value)}>
+                          <option value="" disabled>Select a lot</option>
+                          {catalog.unmapped_lots.map((lot) => (
+                            <option key={lot.id} value={lot.id}>{lot.code} · {lot.received_as} ({lot.unit})</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>Matching company product
+                        <select name="product_id" key={lotId} required disabled={!selectedLot} defaultValue="">
+                          <option value="" disabled>Select a product</option>
+                          {catalog.products.filter((product) => product.unit === selectedLot?.unit).map((product) => (
+                            <option key={product.id} value={product.id}>{product.name} ({product.unit})</option>
+                          ))}
+                        </select>
+                      </label>
+                      {selectedLot && !catalog.products.some((product) => product.unit === selectedLot.unit) &&
+                        <p>Create a company product with base unit {selectedLot.unit} before mapping this lot.</p>}
+                      <div><button type="submit" disabled={!selectedLot}>Map lot</button></div>
+                    </fieldset>
+                  </form>
+                )}
+              </section>
+              <section className="intake-card" aria-labelledby="catalog-new-pack">
+                <h2 id="catalog-new-pack" tabIndex={-1}>Add a sellable pack</h2>
+                {catalog.products.length ? <PackEditor catalog={catalog} busy={busy} submit={submitPack} /> :
+                  <p>Create a company product before adding a pack.</p>}
+              </section>
+            </div>
           </div>
-          <section className="intake-card">
-            <h2>Add a sellable pack</h2>
-            {catalog.products.length ? <PackEditor catalog={catalog} busy={busy} submit={submitPack} /> :
-              <p>Create a company product before adding a pack.</p>}
-          </section>
-          <section className="intake-card">
-            <h2>Pack listings</h2>
-            {catalog.packs.length === 0 ? <p>There are no sellable packs yet.</p> : (
-              <ul className="staff-catalog-packs">
-                {catalog.packs.map((pack) => (
-                  <li key={pack.id}>
-                    <div className="intake-heading">
-                      <div>
-                        <h3>{pack.name} · {pack.product_name}</h3>
-                        <p>{formatRate(pack.price_paise)} · {pack.inventory_quantity} {pack.unit} per pack</p>
-                        <p className="intake-muted">{pack.available_packs} available for a single order line</p>
-                      </div>
-                      <div className="intake-actions">
-                        <span className={"intake-status" + (pack.published ? " intake-status--approved" : "")}>
-                          {pack.published ? "Published" : "Draft"}
-                        </span>
-                        <button type="button" className="staff-outline" disabled={busy || editingId === pack.id}
-                          aria-label={"Edit " + pack.name} onClick={() => setEditingId(pack.id)}>Edit pack</button>
-                      </div>
-                    </div>
-                    {editingId === pack.id && (
-                      <PackEditor key={pack.price_version} catalog={catalog} pack={pack} busy={busy} submit={submitPack}
-                        close={() => setEditingId(undefined)} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </>
       )}
     </section>

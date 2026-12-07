@@ -23,8 +23,9 @@ test("public landing page works without the session API", async ({ page }) => {
 
 test("anonymous visitor can reach sign-in from the landing page", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("link", { name: /Procurement|Apartment Operations/i })).toHaveCount(0);
   await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to Resident Workspace", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
 });
@@ -55,7 +56,7 @@ test("wrong credentials leave the visitor signed out", async ({ page }) => {
 test("logout returns to sign-in", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to Supplier Workspace", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to Supplier Workspace", exact: true })).toBeVisible();
 });

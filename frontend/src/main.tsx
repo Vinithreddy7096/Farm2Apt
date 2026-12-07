@@ -3,6 +3,8 @@ import { Auth0Provider } from "@auth0/auth0-react";
 import App from "./App";
 import LandingPage, { signInRequested } from "./landing/LandingPage";
 import { registerShell } from "./registerShell";
+import { SignInFrame } from "./workspace/frames";
+import { workspaceFromPath } from "./workspace/routes";
 import "./styles.css";
 
 const root = createRoot(document.getElementById("root")!);
@@ -13,14 +15,13 @@ if (document.documentElement.hasAttribute("data-offline-shell")) {
 } else if (!VITE_AUTH0_DOMAIN || !VITE_AUTH0_CLIENT_ID || !VITE_AUTH0_AUDIENCE) {
   if (import.meta.env.DEV) {
     root.render(<App auth0Enabled={false} />);
-  } else if (signInRequested) {
-    root.render(<main>
-      <p className="signin-back"><a href="/">Back to home</a></p>
+  } else if (signInRequested || workspaceFromPath()) {
+    root.render(<SignInFrame>
       <section className="card signin">
         <h1>Sign-in setup required</h1>
         <p>Set the Auth0 domain, client ID, and API audience to enable sign-in.</p>
       </section>
-    </main>);
+    </SignInFrame>);
   } else {
     root.render(<LandingPage />);
   }
