@@ -80,6 +80,8 @@ function OrderCancellation({ order, online, onCancelled }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { cancellation } = order;
+  // Regular checkout orders and older responses carry no cancellation policy.
+  if (!cancellation) return null;
   if (cancellation.cancelled_by) return <p>{cancelledBy[cancellation.cancelled_by]}</p>;
   if (!cancellation.self_service_until) return null;
   if (!cancellation.self_service_available) {
