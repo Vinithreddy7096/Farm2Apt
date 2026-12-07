@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { IntakeError, intakeMessage, intakeRequest, units, type Offer, type OfferFields, type SupplierProfile } from "../api/intake";
-import { OfferSummary, Status } from "./presentation";
+import { EmptyState, Metric, OfferSummary, PageHead, Status } from "./presentation";
 
 type Draft = Omit<OfferFields, "expected_price_paise"> & { price: string };
 const emptyDraft: Draft = { product: "", quantity: "", unit: "kg", price: "", harvest_start: "", harvest_end: "" };
@@ -11,7 +11,6 @@ const profileMessage = {
 };
 
 export default function FarmerPortal({ heading }: { heading: "h1" | "h2" }) {
-  const Heading = heading;
   const [profile, setProfile] = useState<SupplierProfile>();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -114,21 +113,31 @@ export default function FarmerPortal({ heading }: { heading: "h1" | "h2" }) {
   }
 
   const approved = profile?.status === "approved";
+  const count = (state: Offer["state"]) => offers.filter((offer) => offer.state === state).length;
   return (
     <section className="intake intake-farmer">
-      <Heading>Supplier workspace</Heading>
+      <PageHead heading={heading} title="Supplier workspace" eyebrow="Supplier">
+        Share produce availability privately with procurement and follow each review.
+      </PageHead>
       {loadError && <div className="intake-error"><p role="alert">{loadError}</p><button type="button" onClick={refresh}>Retry</button></div>}
       {!profile && !loadError && <p role="status">Loading supplier workspace…</p>}
       {profile && (
         <>
-          <div className="intake-card intake-profile">
-            <Status status={profile.status} />
+          <div className={`intake-card intake-profile intake-profile--${profile.status}`}>
+            <div className="intake-heading"><h2 className="intake-profile-title">Supplier profile</h2><Status status={profile.status} /></div>
             <p>{profileMessage[profile.status]}</p>
+          </div>
+          <div className="metrics" aria-label="Offer summary" role="group">
+            <Metric label="Total offers" value={offers.length} note="Season to date" />
+            <Metric label="Awaiting review" value={count("submitted")} note="With procurement" tone="warn" />
+            <Metric label="Accepted for ordering" value={count("reviewed")} note="Reviewed by procurement" tone="accent" />
+            <Metric label="Not taken up" value={count("declined")} note="Declined offers" />
           </div>
           <p role="status" className={status ? "intake-success" : undefined}>{status}</p>
           {saveError && <p role="alert" className="intake-error">{saveError}</p>}
+          <div className={approved ? "intake-columns" : "intake-group"}>
           {approved && (
-            <div className="intake-card">
+            <div className="intake-card intake-form-card">
               <h2 tabIndex={-1} ref={formHeading}>{editing === undefined ? "Submit an offer" : "Edit offer"}</h2>
               <form onSubmit={submit}>
                 <fieldset disabled={busy} className="intake-fields">
@@ -177,7 +186,7 @@ export default function FarmerPortal({ heading }: { heading: "h1" | "h2" }) {
               <h2>My offers</h2>
               <span className="intake-muted">Private to procurement</span>
             </div>
-            {offers.length === 0 && <p className="intake-muted">You have no offers yet.</p>}
+            {offers.length === 0 && <EmptyState title="You have no offers yet.">{approved ? "Submitted offers appear here with their review status." : undefined}</EmptyState>}
             {offers.map((offer) => (
               <article key={offer.id} aria-label={offer.product} className="intake-card intake-row">
                 <div className="intake-heading"><h3>{offer.product}</h3><Status status={offer.state} /></div>
@@ -187,6 +196,7 @@ export default function FarmerPortal({ heading }: { heading: "h1" | "h2" }) {
               </article>
             ))}
           </section>
+          </div>
         </>
       )}
     </section>

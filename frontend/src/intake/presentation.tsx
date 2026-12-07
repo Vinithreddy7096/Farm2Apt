@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Offer, OfferState, SupplierStatus } from "../api/intake";
 
 export const statusLabels: Record<SupplierStatus | OfferState, string> = {
@@ -18,9 +19,47 @@ export function Status({ status }: { status: SupplierStatus | OfferState }) {
 
 export function OfferSummary({ offer }: { offer: Offer }) {
   return (
-    <>
-      <p>{Number(offer.quantity).toLocaleString("en-IN")} {offer.unit} · {rupees.format(offer.expected_price_paise / 100)} / {offer.unit}</p>
-      <p className="intake-muted">Harvest {dateFormat.format(new Date(offer.harvest_start))} – {dateFormat.format(new Date(offer.harvest_end))}</p>
-    </>
+    <dl className="facts">
+      <div><dt>Quantity</dt><dd>{Number(offer.quantity).toLocaleString("en-IN")} {offer.unit}</dd></div>
+      <div><dt>Rate</dt><dd>{rupees.format(offer.expected_price_paise / 100)} / {offer.unit}</dd></div>
+      <div><dt>Harvest</dt><dd>{dateFormat.format(new Date(offer.harvest_start))} – {dateFormat.format(new Date(offer.harvest_end))}</dd></div>
+    </dl>
+  );
+}
+
+export function PageHead({ heading, title, eyebrow, children }: {
+  heading: "h1" | "h2"; title: string; eyebrow: string; children?: ReactNode;
+}) {
+  const Heading = heading;
+  return (
+    <header className="page-head">
+      <p className="eyebrow">{eyebrow}</p>
+      <Heading>{title}</Heading>
+      {children && <p className="page-sub">{children}</p>}
+    </header>
+  );
+}
+
+export function Metric({ label, value, note, tone }: {
+  label: string; value: ReactNode; note?: string; tone?: "accent" | "warn" | "danger";
+}) {
+  return (
+    <div className={`metric${tone ? ` metric--${tone}` : ""}`}>
+      <span className="metric-label">{label}</span>
+      <span className="metric-value">{value}</span>
+      {note && <span className="metric-note">{note}</span>}
+    </div>
+  );
+}
+
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" d="M4 13h4l1.5 2.5h5L16 13h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5Z" /></svg>
+      </span>
+      <p className="empty-title">{title}</p>
+      {children && <p className="intake-muted">{children}</p>}
+    </div>
   );
 }

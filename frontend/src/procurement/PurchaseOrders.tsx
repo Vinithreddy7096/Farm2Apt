@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { intakeRequest, type StaffOffer } from "../api/intake";
 import { formatRate, orderPath, ordersPath, parseRate, staffError, writeStaff, type Order } from "../api/procurement";
-import { OfferSummary } from "../intake/presentation";
+import { EmptyState, OfferSummary, PageHead } from "../intake/presentation";
 
 type Selection = { offer: StaffOffer } | { order: Order };
 const events = { created: "Draft created", terms_changed: "Terms changed", issued: "Order issued" };
 
 export default function PurchaseOrders({ heading }: { heading: "h1" | "h2" }) {
-  const Heading = heading;
   const [offers, setOffers] = useState<StaffOffer[]>();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, select] = useState<Selection>();
@@ -93,44 +92,56 @@ export default function PurchaseOrders({ heading }: { heading: "h1" | "h2" }) {
   const originalRate = order?.original_price_paise ?? offer?.expected_price_paise;
   return (
     <section className="intake" aria-label="Purchase orders">
-      <Heading>Purchase orders</Heading>
+      <PageHead heading={heading} title="Purchase orders" eyebrow="Procurement">
+        Turn reviewed offers into company purchase orders. Issuing an order freezes its terms.
+      </PageHead>
       {loadingError && <div className="intake-error"><p role="alert">{loadingError}</p><button type="button" onClick={load}>Retry</button></div>}
       {!offers && !loadingError && <p role="status">Loading reviewed offers and orders…</p>}
       {notice && <p role="status" className="intake-success">{notice}</p>}
       <div className="intake-columns">
         <section className="intake-card intake-group">
-          <h2>Reviewed offers</h2>
-          {awaiting?.length === 0 && <p className="intake-muted">No reviewed offers awaiting an order.</p>}
+          <div className="panel-head">
+            <h2>Reviewed offers</h2>
+            {awaiting && <span className="count-pill">{awaiting.length} ready</span>}
+          </div>
+          {awaiting?.length === 0 && <EmptyState title="No reviewed offers awaiting an order." />}
           {awaiting?.map((item) => (
             <article className="intake-card intake-row" key={item.id}>
-              <h3>{item.product}</h3><p className="intake-muted">{item.supplier_username}</p>
+              <h3>{item.product} <span className="intake-byline">{item.supplier_username}</span></h3>
               <OfferSummary offer={item} />
               <button type="button" className="intake-outline" disabled={busy} onClick={() => choose({ offer: item })}>
                 <span aria-hidden="true">Draft order</span><span className="sr-only">Draft order for {item.product}</span>
               </button>
             </article>
           ))}
-          <h2>Company orders</h2>
-          {offers && orders.length === 0 && <p className="intake-muted">No purchase orders yet.</p>}
+          <div className="panel-head panel-head--split">
+            <h2>Company orders</h2>
+            <span className="count-pill">{orders.length}</span>
+          </div>
+          {offers && orders.length === 0 && <EmptyState title="No purchase orders yet." />}
           {orders.map((row) => (
             <button type="button" className="intake-outline staff-order-select" aria-pressed={order?.id === row.id}
               disabled={busy} key={row.id} onClick={() => choose({ order: row })}>
-              PO-{row.id} · {row.product} <span>{row.status === "issued" ? "Issued" : "Draft"}</span>
+              <span className="staff-order-id">PO-{row.id}</span> {row.product}
+              <span className={`intake-status intake-status--${row.status}`}>{row.status === "issued" ? "Issued" : "Draft"}</span>
             </button>
           ))}
         </section>
         <section className="intake-card intake-group">
-          <h2>{order ? `PO-${order.id}` : "Order terms"}</h2>
-          {!selected && <p className="intake-muted">Choose a reviewed offer or company order.</p>}
+          <div className="panel-head panel-head--split">
+            <h2>{order ? `PO-${order.id}` : "Order terms"}</h2>
+            {order && <span className={`intake-status intake-status--${order.status}`}>{order.status === "issued" ? "Issued · terms frozen" : "Draft"}</span>}
+          </div>
+          {!selected && <EmptyState title="Choose a reviewed offer or company order." />}
           {selected && unit && originalRate !== undefined && (
             <>
               <div className="staff-metrics">
-                <section className="intake-card">
+                <section className="intake-card term-card">
                   <h3>Original offer</h3>
                   <p>{product} · {originalQuantity} {unit}</p>
                   <p>{formatRate(originalRate)} per {unit}</p>
                 </section>
-                {order && <section className="intake-card">
+                {order && <section className="intake-card term-card term-card--current">
                   <h3>{order.status === "issued" ? "Issued terms" : "Current draft"}</h3>
                   <p>{order.quantity} {unit} · {formatRate(order.price_paise)} per {unit}</p>
                   {order.status === "issued" && <p>{order.remaining_quantity} {unit} remaining to receive</p>}

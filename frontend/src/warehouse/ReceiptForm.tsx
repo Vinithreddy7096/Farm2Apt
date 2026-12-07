@@ -51,7 +51,7 @@ export default function ReceiptForm({ order, busy, setSaving, onPosted }: {
   }
 
   return (
-    <div className="intake-card">
+    <div className="intake-card receipt-card">
       <h3>Partial receipt split</h3>
       <p className="intake-muted">All quantities are in {order.unit}. Each disposition counts toward the order balance.</p>
       {error && <p role="alert" className="intake-error">{error}</p>}
@@ -66,14 +66,14 @@ export default function ReceiptForm({ order, busy, setSaving, onPosted }: {
       ) : (
         <form onSubmit={review}>
           <fieldset className="intake-fields" disabled={busy}>
-            <div className="staff-metrics">
+            <div className="receipt-split">
               <label>Accepted quantity<input type="number" min="0" step="0.001" required value={draft.accepted} onChange={(event) => field("accepted", event.target.value)} /></label>
               <label>Rejected quantity<input type="number" min="0" step="0.001" required value={draft.rejected} onChange={(event) => field("rejected", event.target.value)} /></label>
               <label>Quarantined quantity<input type="number" min="0" step="0.001" required value={draft.quarantined} onChange={(event) => field("quarantined", event.target.value)} /></label>
             </div>
             {Number(draft.rejected) > 0 && <label>Rejection reason<textarea value={draft.rejected_reason} required rows={2} maxLength={500} onChange={(event) => field("rejected_reason", event.target.value)} /></label>}
             {Number(draft.quarantined) > 0 && <label>Quarantine reason<textarea value={draft.quarantine_reason} required rows={2} maxLength={500} onChange={(event) => field("quarantine_reason", event.target.value)} /></label>}
-            <button type="submit">Review receipt</button>
+            <div className="form-actions"><button type="submit">Review receipt</button></div>
           </fieldset>
         </form>
       )}

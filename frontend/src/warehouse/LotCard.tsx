@@ -32,12 +32,16 @@ export default function LotCard({ receipt, unit, busy, setSaving, onDecision }: 
   }
 
   return (
-    <article className="intake-card intake-row" aria-label={lot.code}>
-      <h3>{lot.code}</h3>
+    <article className="intake-card intake-row lot-card" aria-label={lot.code}>
+      <div className="intake-heading">
+        <h3><span className="lot-label">Lot</span> <span className="lot-code">{lot.code}</span></h3>
+        {lot.restricted_at && <span className="intake-status intake-status--suspended">Restricted for recall</span>}
+      </div>
       <p className="intake-muted">Received {receipt.accepted} accepted · {receipt.rejected} rejected · {receipt.quarantined} quarantined ({unit})</p>
-      <p>{lot.available} {unit} available</p>
-      <p>{lot.held} {unit} held</p>
-      {lot.restricted_at && <p className="intake-error">Restricted for recall</p>}
+      <div className="lot-pills">
+        <p className="lot-pill"><strong>{lot.available} {unit}</strong> available</p>
+        <p className={`lot-pill${Number(lot.held) > 0 ? " lot-pill--held" : ""}`}><strong>{lot.held} {unit}</strong> held</p>
+      </div>
       {receipt.rejected_reason && <p>Rejection reason · {receipt.rejected_reason}</p>}
       {receipt.quarantine_reason && <p>Quarantine reason · {receipt.quarantine_reason}</p>}
       {Number(lot.held) > 0 && (showDecision ? (
