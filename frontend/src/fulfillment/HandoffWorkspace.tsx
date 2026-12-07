@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { intakeRequest } from "../api/intake";
+import { staffError, writeStaff } from "../api/procurement";
+import { formatIndiaTime } from "../campaigns/campaign";
+import { formatWindow } from "../checkout/residentApi";
+import useOnline from "../checkout/useOnline";
+import { fulfillmentLabel, type DriverStop } from "./fulfillment";
+
+function HandoffForm({ busy, save }: {
+  busy: boolean;
+  save: (outcome: string, proof: string) => void;
+}) {
+  const [outcome, setOutcome] = useState("delivered");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const proof = String(new FormData(event.currentTarget).get("proof")).trim();
+    if (proof) save(outcome, proof);
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <label>Handoff outcome
+        <select value={outcome} disabled={busy} onChange={(event) => setOutcome(event.currentTarget.value)}>
+          <option value="delivered">Delivered</option>
+          <option value="failed">Failed</option>
+        </select>
+      </label>
+      <label>{outcome === "failed" ? "Failure reason" : "Handoff proof"}
+        <textarea name="proof" rows={2} maxLength={500} required disabled={busy} />
+      </label>
+      <button type="submit" disabled={busy}>Record handoff</button>
+    </form>
+  );
+}
+
+export default function HandoffWorkspace({ heading: Heading, coordinator = false }: {
+  heading: "h1" | "h2";
+  coordinator?: boolean;
+}) {
+  const online = useOnline();
+  const [stops, setStops] = useState<DriverStop[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const path = coordinator ? "coordinator/handoffs/" : "driver/stops/";
+  const title = coordinator ? "Scheduled handoffs" : "Delivery stops";
+  const StopHeading = Heading === "h1" ? "h2" : "h3";
+
+  const refresh = useCallback(async () => {
+    setError("");
+    try {
+      const result = await intakeRequest<{ stops: DriverStop[] }>(path);
+      setStops(result.stops);
+      setNeedsRefresh(false);
+    } catch (cause) {
+      setError(staffError(cause));
+    }
+  }, [path]);
+
+  useEffect(() => { if (online) void refresh(); }, [online, refresh]);
+
+  async function record(orderId: number, outcome: string, proof: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await writeStaff<DriverStop>(path + orderId + "/handoff/", { outcome, proof });
+      setStops((current) => current?.map((stop) => stop.order_id === updated.order_id ? updated : stop));
+    } catch (cause) {
+      setError(staffError(cause));
+      setNeedsRefresh(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="intake p5-workspace" aria-label={title}>
+      <div className="p5-title">
+        <Heading>{title}</Heading>
+        <button type="button" className="staff-outline" disabled={!online || busy} onClick={() => void refresh()}>Refresh stops</button>
+      </div>
+      {!online && <p role="status">You’re offline. Reconnect before recording a handoff.</p>}
+      {error && <p className="intake-error" role="alert">{error}</p>}
+      {needsRefresh && <p>Refresh the latest stop status before trying the handoff again.</p>}
+      {!stops && !error && online && <p role="status">Checking assigned stops…</p>}
+      {stops?.length === 0 && <p>No stops are assigned.</p>}
+      <div className="p5-cards">
+        {stops?.map((stop) => (
+          <article className="intake-card p5-stop" key={stop.order_id}>
+            <div className="p5-card-heading">
+              <StopHeading>{stop.apartment_name}</StopHeading>
+              <span className="intake-status" role="status">{fulfillmentLabel[stop.state]}</span>
+            </div>
+            <p className="intake-muted">Order #{stop.order_id} · {formatWindow(stop)}</p>
+            <ul className="p5-rows">
+              {stop.items.map((item, index) => (
+                <li key={index}>{item.quantity} × {item.product_name} · {item.name}</li>
+              ))}
+            </ul>
+            {stop.handoff_at && <p>Recorded {formatIndiaTime(stop.handoff_at)}</p>}
+            {!coordinator && stop.state === "dispatched" && (
+              <HandoffForm busy={!online || busy || needsRefresh} save={(outcome, proof) => void record(stop.order_id, outcome, proof)} />
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

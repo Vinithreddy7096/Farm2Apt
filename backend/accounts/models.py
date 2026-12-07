@@ -4,11 +4,12 @@ from django.db import models
 
 
 class User(AbstractUser):
-    pass
+    auth0_sub = models.CharField(max_length=255, unique=True, null=True, blank=True)
 
 
 class Apartment(models.Model):
     name = models.CharField(max_length=160)
+    pilot_approved = models.BooleanField(default=False)
 
 
 class ApartmentMembership(models.Model):
@@ -34,5 +35,11 @@ class CoordinatorAssignment(models.Model):
 
 
 class SupplierProfile(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        SUSPENDED = "suspended", "Suspended"
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     active = models.BooleanField(default=True)
+    status = models.CharField(max_length=9, choices=Status, default=Status.PENDING)

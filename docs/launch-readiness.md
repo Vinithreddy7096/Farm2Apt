@@ -11,6 +11,10 @@ Live payments are on hold pending approval and supporting evidence. This registe
 | Privacy and consumer review | Product | Pending local validation | Record reviewer, evidence and follow-up. |
 | Supplier and fallback | Procurement | Pending recruitment and confirmation | Record supplier selection, pack capacity and fallback readiness. |
 | Apartment pilot and coordinators | Community | Pending recruitment and confirmation | Record participating apartments, coordinator names and handoff review. |
+| Payment gateway integration | Engineering and Finance | Not built. Only the sandbox simulator exists. | Integrate the selected gateway, verify signed webhooks, captures, refunds, and reconciliation against provider sandbox and live test transactions, and record the evidence before any live pilot. |
+| Notification channel integration | Engineering and Support | Not built. Only the sandbox outbox exists. | Connect the approved messaging provider and templates, verify opt-in, delivery, retries, and failure handling with test recipients, and record the evidence before any live pilot. |
+| Return quality runbook | Operations | Draft awaiting approval | Set the quality criteria and complete the approval record in [Returned stock quality decision](runbooks/return-quality.md). |
+| Phase 5 hosted rehearsal | Engineering | Ready to run once staging has the worker, Redis, and sandbox settings | Follow the Phase 5 section of the [staging runbook](runbooks/staging.md) and attach the rehearsal evidence file. |
 
 ## Week 2 handoff
 

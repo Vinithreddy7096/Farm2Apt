@@ -9,3 +9,8 @@ node_modules/
 dist/
 playwright-report/
 test-results/
+
+# Auth0 credentials
+.auth0-mcp-state.json
+
+.auth0-mcp-writes.log

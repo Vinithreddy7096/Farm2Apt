@@ -10,7 +10,7 @@ from accounts.models import Apartment, ApartmentMembership, CoordinatorAssignmen
 
 
 class Command(BaseCommand):
-    help = "Create synthetic Phase 1 accounts in development or CI."
+    help = "Create synthetic pilot accounts in development or CI."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -40,6 +40,9 @@ class Command(BaseCommand):
             ApartmentMembership.objects.get_or_create(user=account(f"resident{suffix}"), apartment=apartment)
             SupplierProfile.objects.get_or_create(user=account(f"farmer{suffix}"))
             CoordinatorAssignment.objects.get_or_create(user=account(f"coordinator{suffix}"), apartment=apartment)
+        SupplierProfile.objects.get_or_create(
+            user=account("farmer-approved"), defaults={"status": SupplierProfile.Status.APPROVED}
+        )
         for role in sorted(STAFF_ROLES):
             account(role, role)
         self.stdout.write("Synthetic pilot accounts are ready.")

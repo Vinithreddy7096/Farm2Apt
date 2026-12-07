@@ -8,12 +8,22 @@ if ENVIRONMENT not in {"development", "test", "staging", "production"}:
     raise ImproperlyConfigured("Invalid APP_ENV.")
 LOCAL = ENVIRONMENT in {"development", "test"}
 DEBUG = ENVIRONMENT == "development"
+STAGED_CHECKOUT_ENABLED = LOCAL or (ENVIRONMENT == "staging" and os.getenv("STAGED_CHECKOUT_ENABLED") == "1")
+# Hosted rehearsals can opt in to the sandbox payment simulator and notification outbox. Production never can.
+SANDBOX_INTEGRATIONS_ENABLED = ENVIRONMENT == "staging" and os.getenv("SANDBOX_INTEGRATIONS_ENABLED") == "1"
+PAYMENT_SIMULATION_ENABLED = LOCAL or SANDBOX_INTEGRATIONS_ENABLED
+NOTIFICATION_SIMULATION_ENABLED = LOCAL or SANDBOX_INTEGRATIONS_ENABLED
+SIMULATED_PAYMENT_WEBHOOK_SECRET = os.getenv("SIMULATED_PAYMENT_WEBHOOK_SECRET", "")
+if SANDBOX_INTEGRATIONS_ENABLED and len(SIMULATED_PAYMENT_WEBHOOK_SECRET) < 32:
+    raise ImproperlyConfigured("Staging sandbox integrations need a SIMULATED_PAYMENT_WEBHOOK_SECRET of at least 32 characters.")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or (
     "local-development-key-not-for-deployed-environments" if LOCAL else ""
 )
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1" if LOCAL else "").split(",")
 CSRF_TRUSTED_ORIGINS = list(filter(None, os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")))
 CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
+AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "").strip().removesuffix("/")
+AUTH0_AUDIENCE = os.getenv("AUTH0_AUDIENCE", "").strip()
 if not LOCAL and (len(SECRET_KEY) < 50 or not any(ALLOWED_HOSTS) or "*" in ALLOWED_HOSTS):
     raise ImproperlyConfigured("Set a strong secret key and explicit allowed hosts.")
 
@@ -25,6 +35,16 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "rest_framework",
     "accounts",
+    "suppliers",
+    "procurement",
+    "inventory",
+    "catalog",
+    "communities",
+    "orders",
+    "campaigns",
+    "payments",
+    "notifications",
+    "fulfillment",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [

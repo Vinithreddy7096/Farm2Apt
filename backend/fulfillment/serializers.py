@@ -1,0 +1,33 @@
+from rest_framework import serializers
+
+from .models import Fulfillment
+
+
+class PackedLine(serializers.Serializer):
+    order_line_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    quantity = serializers.IntegerField(min_value=0, max_value=1000)
+
+
+class PickPackInput(serializers.Serializer):
+    items = PackedLine(many=True, allow_empty=False, max_length=20)
+
+    def validate_items(self, items):
+        if len(items) != len({line["order_line_id"] for line in items}):
+            raise serializers.ValidationError("Enter each order line once.")
+        return items
+
+
+class AssignmentInput(serializers.Serializer):
+    driver_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+
+
+class HandoffInput(serializers.Serializer):
+    outcome = serializers.ChoiceField(choices=[Fulfillment.State.DELIVERED, Fulfillment.State.FAILED])
+    proof = serializers.CharField(max_length=500)
+
+
+class ReturnInput(serializers.Serializer):
+    order_line_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    returned_quantity = serializers.IntegerField(min_value=0, max_value=1000)
+    restock_quantity = serializers.IntegerField(min_value=0, max_value=1000)
+    reason = serializers.CharField(max_length=500)
