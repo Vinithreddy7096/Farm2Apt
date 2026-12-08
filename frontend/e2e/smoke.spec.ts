@@ -79,3 +79,12 @@ test("logout returns to sign-in", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("heading", { name: "Sign in to Supplier Workspace", exact: true })).toBeVisible();
 });
+
+test("public pages fit a 320px phone without horizontal scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  for (const path of ["/", "/how-it-works", "/about", "/register-apartment", "/join-community", "/check-availability"]) {
+    await page.goto(path);
+    await expect(page.getByRole("banner").getByRole("link", { name: "Farm2Apartment" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+  }
+});
