@@ -1,0 +1,75 @@
+/* Register your apartment page, from the Farm2Apartment Stitch design. */
+.register main.register-main { display: grid; gap: 2rem; align-items: start; width: min(100% - 2rem, 80rem); margin: 0 auto; padding-block: clamp(2rem, 4vw, 3rem); }
+@media (min-width: 48rem) { .register main.register-main { width: min(100% - 4rem, 80rem); } }
+@media (min-width: 64rem) { .register main.register-main { grid-template-columns: 5fr 7fr; gap: 3rem; } }
+
+/* Intro column */
+.register-intro { display: flex; flex-direction: column; gap: 1.5rem; }
+.register-badge { display: inline-flex; align-items: center; gap: .5rem; align-self: flex-start; padding: .35rem .8rem; border-radius: 2rem; background: var(--hiw-surface-low); border: 1px solid rgb(191 201 189 / .6); color: var(--hiw-primary-strong); font-size: .7rem; font-weight: 600; letter-spacing: .02em; }
+.register-heading { display: grid; gap: .75rem; }
+.register h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.25; letter-spacing: -.015em; font-weight: 700; }
+.register-benefits { display: grid; gap: 1rem; margin-top: .5rem; }
+.register-benefits li { display: flex; align-items: flex-start; gap: 1rem; padding: 1.25rem; }
+.register-benefit-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: .5rem; background: var(--hiw-surface-low); color: var(--hiw-primary-strong); }
+.register-benefits li > div { display: grid; gap: .25rem; }
+.register-benefits h2 { font-family: var(--hiw-body); font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+.register-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin: 0; padding-top: .5rem; }
+.register-stats div { display: flex; flex-direction: column; gap: .15rem; padding: 1rem; border-radius: .75rem; background: var(--hiw-surface-low); border: 1px solid rgb(191 201 189 / .4); }
+.register-stats dd { margin: 0; order: -1; font-family: var(--hiw-head); font-size: 1.5rem; font-weight: 600; color: var(--hiw-primary-strong); font-variant-numeric: tabular-nums; }
+.register-stats dt { color: var(--hiw-muted); font-size: .8rem; }
+
+/* Form card */
+.register .register-card { padding: clamp(1.5rem, 3vw, 2rem); border-color: rgb(191 201 189 / .6); }
+.register-card-head { display: grid; gap: .4rem; margin-bottom: 1.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid rgb(191 201 189 / .4); }
+.register-card-head h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0; }
+.register-form > fieldset { display: grid; gap: 1.25rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.register-pair { display: grid; gap: 1rem; }
+@media (min-width: 40rem) { .register-pair { grid-template-columns: 1fr 1fr; } }
+.register-field { display: grid; gap: .4rem; align-content: start; min-width: 0; }
+.register-field > label, .register-days legend { display: block; font-size: .875rem; font-weight: 500; color: var(--hiw-ink); }
+.register-required { color: #ba1a1a; }
+.register-form input, .register-form select {
+  width: 100%; min-width: 0; height: 2.75rem; padding: 0 .9rem;
+  border: 1px solid #bfc9bd; border-radius: .5rem; background: #fff;
+  color: var(--hiw-ink); font: inherit; font-size: .875rem;
+}
+.register-form select { appearance: none; padding-right: 2.25rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23404940' stroke-width='1.6' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right .9rem center; }
+.register-form input::placeholder { color: var(--hiw-muted); opacity: .75; }
+.register-form input:focus, .register-form select:focus { outline: 2px solid rgb(74 225 118 / .4); border-color: var(--hiw-primary-strong); }
+.register-form [aria-invalid="true"] { border-color: #ba1a1a; }
+.register-phone { display: flex; height: 2.75rem; overflow: hidden; border: 1px solid #bfc9bd; border-radius: .5rem; background: #fff; }
+.register-phone:focus-within { outline: 2px solid rgb(74 225 118 / .4); border-color: var(--hiw-primary-strong); }
+.register-phone > span { display: inline-flex; align-items: center; padding: 0 .75rem; background: var(--hiw-surface-low); border-right: 1px solid #bfc9bd; color: var(--hiw-muted); font-size: .875rem; font-weight: 500; }
+.register-form .register-phone input { height: 100%; border: 0; border-radius: 0; outline: none; }
+.register-phone:has([aria-invalid="true"]) { border-color: #ba1a1a; }
+.register-error { color: #ba1a1a; font-size: .8rem; }
+
+/* Delivery days */
+.register-days { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.register-days-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.register-days legend { float: left; padding: 0; }
+.register-day-list { display: flex; flex-wrap: wrap; gap: .5rem; }
+.register-day { position: relative; cursor: pointer; }
+.register-day input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.register-day span { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .5rem 1rem; border-radius: 2rem; border: 1px solid #bfc9bd; background: #fff; color: var(--hiw-muted); font-size: .875rem; font-weight: 500; user-select: none; transition: background-color .15s, color .15s; }
+.register-day input:checked + span { background: var(--hiw-primary); border-color: var(--hiw-primary); color: #fff; }
+.register-day input:focus-visible + span { outline: 3px solid #d18d1a; outline-offset: 2px; }
+
+/* Submit, errors, and success */
+.register-failure { padding: .65rem .85rem; border-radius: .5rem; background: #ffdad6; color: #93000a; font-size: .875rem; }
+.register .register-submit { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.25rem; margin-top: .5rem; border: 0; border-radius: .5rem; background: var(--hiw-primary); color: #fff; font-size: .9rem; font-weight: 600; transition: background-color .15s; }
+.register .register-submit:hover:not(:disabled) { background: var(--hiw-primary-strong); }
+.register-form fieldset:disabled .register-submit { opacity: .7; cursor: progress; }
+.register-success { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding-block: 2rem; text-align: center; }
+.register-success-icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--hiw-surface-low); color: var(--hiw-primary-strong); }
+.register-success h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0; }
+.register-success p { max-width: 28rem; }
+.register-success strong { color: var(--hiw-ink); }
+.register .register-outline { min-height: 2.5rem; margin-top: .5rem; padding: .55rem 1.25rem; border: 1px solid var(--hiw-primary); border-radius: .5rem; background: #fff; color: var(--hiw-primary); font-size: .875rem; font-weight: 600; }
+.register .register-outline:hover { background: var(--hiw-surface-low); }
+
+/* Footer */
+.register-footer { margin-top: 2rem; }
+.register .register-footer-grid nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 2rem; }
+@media (min-width: 40rem) { .register .register-footer-grid nav { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 48rem) { .register-footer-grid { grid-template-columns: 5fr 7fr; } }

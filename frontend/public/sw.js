@@ -5,7 +5,9 @@ const cacheName = cachePrefix + assets.join("|");
 const shell = "/";
 const publicFiles = [
   "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png",
-  "/landing/farm.jpg", "/landing/produce.jpg", "/landing/community.jpg", "/landing/farmer.jpg",
+  "/landing/farm.jpg", "/landing/produce.jpg", "/landing/community.jpg", "/landing/farmer.jpg", "/landing/hub.jpg", "/landing/inspection.jpg",
+  "/landing/home-farm.jpg", "/landing/home-crates.jpg", "/landing/home-apartment.jpg", "/landing/home-farmer.jpg",
+  "/landing/produce-mango.jpg", "/landing/produce-okra.jpg", "/landing/produce-tomato.jpg", "/landing/produce-pomegranate.jpg", "/landing/about-hub.jpg", "/landing/about-inspection.jpg", "/landing/join-basket.jpg",
 ];
 const cachedFiles = new Set([...assets, ...publicFiles]);
 

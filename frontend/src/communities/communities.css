@@ -89,3 +89,12 @@
     align-items: end;
   }
 }
+
+.registration-requests { margin-top: 1.5rem; }
+.registration-requests > label { max-width: 16rem; }
+.registration-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.registration-list h4 { margin: 0; font-size: 1rem; }
+.registration-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .5rem 1rem; margin: .6rem 0; }
+.registration-facts dt { font-size: .72rem; font-weight: 600; color: #50645a; }
+.registration-facts dd { margin: 0; overflow-wrap: anywhere; }
+.registration-list form { display: grid; gap: .75rem; margin-top: .75rem; }

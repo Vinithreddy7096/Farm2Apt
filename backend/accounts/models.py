@@ -10,6 +10,10 @@ class User(AbstractUser):
 class Apartment(models.Model):
     name = models.CharField(max_length=160)
     pilot_approved = models.BooleanField(default=False)
+    locality = models.CharField(max_length=120, blank=True)
+    city = models.CharField(max_length=60, blank=True)
+    pin_code = models.CharField(max_length=6, blank=True)
+    towers = models.JSONField(default=list, blank=True)
 
 
 class ApartmentMembership(models.Model):
