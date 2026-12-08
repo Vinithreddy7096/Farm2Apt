@@ -59,3 +59,5 @@
 
 .p5-return { margin-top: .75rem; padding: .75rem; border-radius: var(--f2a-radius); background: var(--f2a-warning-tint); }
 .p5-return form, form.p5-return { display: grid; gap: .65rem; }
+.p5-handover { margin: .35rem 0 0; padding: .45rem .65rem; border-radius: var(--f2a-radius); background: var(--f2a-surface-low); color: var(--f2a-primary-strong); font-size: .875rem; }
+.p5-handover strong { margin-right: .35rem; }

@@ -74,6 +74,8 @@ test("resident checkout belongs to the chosen campaign and reads payment state f
   await expect(campaigns.getByText("1 of 2 paid orders")).toBeVisible();
   await campaigns.getByRole("button", { name: "Choose campaign 11" }).click();
   await page.getByRole("button", { name: "Add 500 g pack of Farm tomatoes" }).click();
+  await page.getByRole("button", { name: "View cart" }).click();
+  await page.getByRole("button", { name: "Proceed to checkout" }).click();
   await page.getByRole("button", { name: "Review order" }).click();
   await page.getByRole("button", { name: "Place campaign order" }).click();
   await expect(page.getByRole("region", { name: "Payment and refunds" })).toBeVisible();
@@ -91,6 +93,7 @@ test("driver sees only assigned handoff information and records a failed stop", 
   const stop = {
     order_id: 19, apartment_name: campaign.apartment_name, starts_at: window.starts_at, ends_at: window.ends_at,
     state: "dispatched", items: [{ product_name: "Farm tomatoes", name: "500 g pack", quantity: 1 }], handoff_at: null,
+    delivery: { handover: "doorstep", handover_note: "MyGate 4821", if_unavailable: "call", flat: "Tower B, B-1204" },
   };
   await mockApi(page, "driver", (resource, route) => {
     if (resource === "driver/stops/") return route.fulfill({ json: { stops: [{ ...stop, state: delivered ? "failed" : stop.state }] } });
@@ -103,6 +106,7 @@ test("driver sees only assigned handoff information and records a failed stop", 
   });
   await page.goto("/workspaces/driver");
   await expect(page.getByText(campaign.apartment_name)).toBeVisible();
+  await expect(page.getByText("Doorstep drop, Tower B, B-1204 · “MyGate 4821” · Call before substituting")).toBeVisible();
   await page.getByLabel("Handoff outcome").selectOption("failed");
   await page.getByLabel("Failure reason").fill("No coordinator at the collection desk.");
   await page.getByRole("button", { name: "Record handoff" }).click();
@@ -132,6 +136,8 @@ test("a campaign published during checkout is picked up from its delivery window
   });
   await page.goto("/workspaces/resident");
   await page.getByRole("button", { name: "Add 500 g pack of Farm tomatoes" }).click();
+  await page.getByRole("button", { name: "View cart" }).click();
+  await page.getByRole("button", { name: "Proceed to checkout" }).click();
   await page.getByLabel("Delivery window").selectOption(String(window.id));
   await page.getByRole("button", { name: "Review order" }).click();
   await expect(page.getByText("1 of 2 paid orders")).toBeVisible();

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const password = process.env.SEED_PASSWORD;
 
-test("a society registers and Apartment Operations records the follow-up", async ({ browser, baseURL }) => {
+test("a society registers and Apartment Operations follows up and approves it", async ({ browser, baseURL }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL) || !password, "Requires the local seeded operator account.");
   const society = "Lakeside Habitat " + Date.now().toString(36);
   const visitor = await browser.newPage({ baseURL });
@@ -40,11 +40,22 @@ test("a society registers and Apartment Operations records the follow-up", async
     const entry = requests.getByRole("listitem", { name: society });
     await expect(entry).toBeVisible();
     await expect(entry.getByText("Mon, Tue, Fri")).toBeVisible();
+    await expect(entry.getByRole("button", { name: "Approve for pilot" })).toBeEnabled();
     await entry.getByRole("button", { name: `Record follow-up for ${society}` }).click();
     await entry.getByLabel("Follow-up note").fill("Walkthrough booked for Saturday");
     await entry.getByRole("button", { name: "Save follow-up" }).click();
     await requests.getByLabel("Show").selectOption("contacted");
     await expect(requests.getByRole("listitem", { name: society }).getByText("Walkthrough booked for Saturday")).toBeVisible();
+    await entry.getByRole("button", { name: "Approve for pilot" }).click();
+    await expect(requests.getByRole("status")).toHaveText(`${society} approved for the pilot.`);
+    await expect(entry).toBeHidden();
+    await requests.getByLabel("Show").selectOption("onboarded");
+    await expect(entry.getByText("Onboarded", { exact: true })).toBeVisible();
+    await staff.getByRole("button", { name: `${society} Approved`, exact: true }).click();
+    const hub = staff.getByRole("region", { name: society });
+    await expect(hub.getByRole("button", { name: "Pause pilot access" })).toBeVisible();
+    await expect(hub.getByLabel("City")).toHaveValue("Hyderabad");
+    await expect(hub.getByLabel("PIN code")).toHaveValue("500032");
   } finally {
     await staff.close();
   }

@@ -12,7 +12,19 @@ export interface CatalogPack {
   price_paise: number;
   price_version: string;
   available_packs: number;
+  // Shopfront details. Optional so older responses and test fixtures still render.
+  product_id?: number;
+  category?: ProductCategory;
+  organic?: boolean;
+  grade?: "" | "A" | "A+";
+  origin?: string;
+  distance_km?: number | null;
+  storage_tip?: string;
+  image_url?: string;
+  mrp_paise?: number | null;
 }
+
+export type ProductCategory = "vegetables" | "fruits" | "leafy" | "roots" | "herbs" | "staples";
 
 export interface Community {
   id: number;
@@ -58,6 +70,9 @@ export interface ResidentOrder extends OrderQuote {
   cancelled_at: string | null;
   campaign_state?: CampaignState;
   qualified_at?: string | null;
+  preferences?: DeliveryPreferences;
+  tracking?: OrderTracking;
+  pickup_pin?: string;
   cancellation?: {
     self_service_until: string | null;
     self_service_available: boolean;
@@ -65,7 +80,23 @@ export interface ResidentOrder extends OrderQuote {
   };
 }
 
-export interface Placement extends OrderInput {
+export interface DeliveryPreferences {
+  handover: "doorstep" | "lobby" | "security";
+  handover_note: string;
+  if_unavailable: "refund" | "call";
+}
+
+export type TrackingState = "ready" | "picked" | "packed" | "dispatched" | "delivered" | "failed";
+
+export interface OrderTracking {
+  state: TrackingState;
+  steps: Array<{ key: "confirmed" | "pick" | "pack" | "dispatch" | "delivered" | "failed"; at: string | null }>;
+  refund_paise: number;
+}
+
+export const defaultPreferences: DeliveryPreferences = { handover: "doorstep", handover_note: "", if_unavailable: "refund" };
+
+export interface Placement extends OrderInput, Partial<DeliveryPreferences> {
   request_key: string;
   quote_version: string;
 }

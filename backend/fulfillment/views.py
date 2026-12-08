@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from accounts.access import staff_roles, workspace_roles
 from communities.access import assigned_apartments
 from orders.models import Order, OrderLine
-from orders.serializers import timestamp
+from orders.serializers import preferences_data, timestamp
 
 from .models import Fulfillment
 from .serializers import AssignmentInput, HandoffInput, PickPackInput, ReturnInput
@@ -39,6 +39,16 @@ def _driver_data(user):
 def _warehouse_orders():
     lines = OrderLine.objects.select_related("reservation__lot", "fulfillment_line", "stock_return")
     return Order.objects.select_related("fulfillment__driver").prefetch_related(Prefetch("items", queryset=lines))
+
+
+def _delivery_terms(order):
+    """Where and how the resident wants the order handed over."""
+    from communities.models import JoinRequest
+
+    home = JoinRequest.objects.filter(
+        user_id=order.resident_id, apartment_id=order.apartment_id, status=JoinRequest.Status.APPROVED,
+    ).order_by("-handled_at", "-id").values_list("tower", "flat_number").first()
+    return {**preferences_data(order), "flat": ", ".join(filter(None, home)) if home else ""}
 
 
 def _warehouse_data(order):
@@ -74,6 +84,7 @@ def _warehouse_data(order):
         "proof": fulfillment.proof if fulfillment else "",
         "refund_paise": fulfillment.refund_paise if fulfillment else 0,
         "items": items,
+        "delivery": _delivery_terms(order),
     }
 
 
@@ -92,6 +103,7 @@ def _stop_data(fulfillment, lines=None):
         "ends_at": timestamp(order.ends_at),
         "state": fulfillment.state,
         "handoff_at": timestamp(fulfillment.handoff_at),
+        "delivery": _delivery_terms(order),
         "items": [
             {"product_name": line.product_name, "name": line.name, "quantity": line.fulfillment_line.packed_quantity}
             for line in lines if line.fulfillment_line.packed_quantity > 0

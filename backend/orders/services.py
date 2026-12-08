@@ -176,12 +176,17 @@ def quote_checkout(resident, apartment_id, window_id, items, campaign_id=None):
 
 
 @transaction.atomic
-def place_order(resident, apartment_id, window_id, items, request_key, quote_version, campaign_id=None):
+def place_order(resident, apartment_id, window_id, items, request_key, quote_version, campaign_id=None,
+                handover=Order.Handover.DOORSTEP, handover_note="", if_unavailable=Order.IfUnavailable.REFUND):
     terms = {
         "apartment_id": apartment_id, "window_id": window_id, "items": items, "quote_version": quote_version,
     }
     if campaign_id is not None:
         terms["campaign_id"] = campaign_id
+    preferences = {"handover": handover, "handover_note": handover_note, "if_unavailable": if_unavailable}
+    # Default preferences leave the fingerprint as it was, so retries from older app versions still match.
+    if preferences != {"handover": Order.Handover.DOORSTEP, "handover_note": "", "if_unavailable": Order.IfUnavailable.REFUND}:
+        terms["preferences"] = preferences
     fingerprint = _digest(terms)
     # This row serializes a resident's retries even before their first order exists.
     locked_resident = User.objects.select_for_update(no_key=True).get(pk=resident.pk)
@@ -202,7 +207,7 @@ def place_order(resident, apartment_id, window_id, items, request_key, quote_ver
         campaign_id=campaign_id,
         starts_at=window.starts_at, ends_at=window.ends_at, request_key=request_key, request_fingerprint=fingerprint,
         quote_version=quote_version, subtotal_paise=quote["subtotal_paise"], delivery_fee_paise=quote["delivery_fee_paise"],
-        total_paise=quote["total_paise"],
+        total_paise=quote["total_paise"], **preferences,
     )
     for line in quote["items"]:
         pack_id = line["pack_id"]

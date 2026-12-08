@@ -4,7 +4,7 @@ import { staffError, writeStaff } from "../api/procurement";
 import { formatIndiaTime } from "../campaigns/campaign";
 import { formatPaise, formatWindow } from "../checkout/residentApi";
 import useOnline from "../checkout/useOnline";
-import { fulfillmentLabel, type Driver, type FulfillmentLine, type FulfillmentOrder, type WarehouseQueue } from "./fulfillment";
+import { deliveryLine, fulfillmentLabel, type Driver, type FulfillmentLine, type FulfillmentOrder, type WarehouseQueue } from "./fulfillment";
 
 const path = "staff/fulfillment/";
 
@@ -179,6 +179,7 @@ function FulfillmentDetails({ order, drivers, blocked, save }: {
       </div>
       <p><strong>{order.apartment_name}</strong></p>
       <p className="intake-muted">{formatWindow(order)}</p>
+      {order.delivery && <p className="p5-handover"><strong>Handover</strong> {deliveryLine(order.delivery)}</p>}
       <ul className="p5-rows">
         {order.items.map((line) => (
           <li key={line.id}>

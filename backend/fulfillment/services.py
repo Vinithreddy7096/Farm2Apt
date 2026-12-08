@@ -1,3 +1,5 @@
+import secrets
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F, Sum
@@ -177,11 +179,15 @@ def _refund(order, stage, amount_paise, reason):
 
 
 @transaction.atomic
-def record_handoff(order_id, actor, outcome, proof):
+def record_handoff(order_id, actor, outcome, proof, pin=None):
     # Object-level access is checked before fetching or locking another driver's order.
     get_object_or_404(Fulfillment, order_id=order_id, driver=actor, state__in=DISPATCHED_STATES)
     order = _qualified_order(order_id)
     fulfillment = get_object_or_404(Fulfillment, order=order, driver=actor, state__in=DISPATCHED_STATES)
+    if pin is not None and outcome == Fulfillment.State.DELIVERED:
+        if not secrets.compare_digest(pin, order.pickup_pin):
+            raise FulfillmentConflict("That pickup PIN does not match this order.")
+        proof = f"{proof} · Pickup PIN verified"
     if fulfillment.state in HANDOFF_STATES:
         if (fulfillment.state, fulfillment.proof) != (outcome, proof):
             raise FulfillmentConflict("This stop already has a different recorded handoff.")

@@ -4,7 +4,8 @@ import pytest
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient
 
-from accounts.models import User
+from accounts.models import Apartment, User
+from communities.models import ApartmentRegistration
 from test_procurement import actor
 
 
@@ -44,8 +45,6 @@ def operator(name="operator"):
 
 
 def test_anyone_can_register_an_apartment_once_per_request_key():
-    from communities.models import ApartmentRegistration
-
     client = APIClient(enforce_csrf_checks=True)
     body = registration()
     created = client.post(PUBLIC, body, format="json")
@@ -77,8 +76,6 @@ def test_anyone_can_register_an_apartment_once_per_request_key():
     ("delivery_days", ["tue", "funday"]),
 ])
 def test_registration_rejects_invalid_details(field, value):
-    from communities.models import ApartmentRegistration
-
     response = APIClient().post(PUBLIC, registration(**{field: value}), format="json")
     assert response.status_code == 400
     assert field in response.json()
@@ -86,8 +83,6 @@ def test_registration_rejects_invalid_details(field, value):
 
 
 def test_registration_normalizes_spacing_and_day_order():
-    from communities.models import ApartmentRegistration
-
     body = registration(mobile_number="98765 43210", delivery_days=["fri", "mon", "tue"], society_name="  Green Acres  ")
     assert APIClient().post(PUBLIC, body, format="json").status_code == 201
     stored = ApartmentRegistration.objects.get()
@@ -112,8 +107,6 @@ def test_only_apartment_operations_reviews_registrations():
 
 
 def test_operations_records_follow_up_with_actor_and_note():
-    from communities.models import ApartmentRegistration
-
     APIClient().post(PUBLIC, registration(), format="json")
     pk = ApartmentRegistration.objects.get().pk
     staff = operator()
@@ -126,6 +119,59 @@ def test_operations_records_follow_up_with_actor_and_note():
     assert stored.handled_by == staff and stored.handled_at is not None
     assert actor(staff).patch(path, {"status": "archived", "note": "x"}, format="json").status_code == 400
     assert actor(operator("other")).patch(f"{STAFF}999999/", {"status": "contacted", "note": "x"}, format="json").status_code == 404
+
+
+def test_direct_approval_onboards_registration_and_reuses_the_hub():
+    public = APIClient()
+    first = public.post(PUBLIC, registration(), format="json").json()["id"]
+    duplicate = public.post(PUBLIC, registration(society_name="PRESTIGE LAKESIDE HABITAT"), format="json").json()["id"]
+    staff = operator()
+    client = actor(staff)
+    assert public.post(f"{STAFF}{first}/approve/").status_code == 403
+
+    approved = client.post(f"{STAFF}{first}/approve/")
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "onboarded"
+    handled = ApartmentRegistration.objects.get(pk=first)
+    assert handled.handled_by == staff and handled.handled_at is not None
+    hub = Apartment.objects.get()
+    assert (hub.city, hub.pin_code, hub.pilot_approved) == ("Hyderabad", "500032", True)
+
+    assert client.post(f"{STAFF}{duplicate}/approve/").status_code == 200
+    assert Apartment.objects.count() == 1
+    Apartment.objects.filter(pk=hub.pk).update(pilot_approved=False)
+    assert client.post(f"{STAFF}{first}/approve/").json() == approved.json()
+    hub.refresh_from_db()
+    assert not hub.pilot_approved
+
+
+def test_direct_approval_completes_a_matching_hub_and_preserves_follow_up():
+    pid = APIClient().post(PUBLIC, registration(), format="json").json()["id"]
+    hub = Apartment.objects.create(name="Prestige Lakeside Habitat", towers=["Tower A"])
+    ApartmentRegistration.objects.filter(pk=pid).update(status="contacted", note="Walkthrough complete.")
+
+    approved = actor(operator()).post(f"{STAFF}{pid}/approve/")
+
+    assert approved.status_code == 200
+    assert approved.json()["note"] == "Walkthrough complete."
+    assert Apartment.objects.count() == 1
+    hub.refresh_from_db()
+    assert (hub.city, hub.pin_code, hub.pilot_approved, hub.towers) == ("Hyderabad", "500032", True, ["Tower A"])
+
+
+def test_direct_approval_rejects_declined_and_ambiguous_registrations():
+    public = APIClient()
+    declined = public.post(PUBLIC, registration(), format="json").json()["id"]
+    other = public.post(PUBLIC, registration(), format="json").json()["id"]
+    ApartmentRegistration.objects.filter(pk=declined).update(status="declined")
+    for _ in range(2):
+        Apartment.objects.create(name="Prestige Lakeside Habitat", city="Hyderabad", pin_code="500032")
+
+    client = actor(operator())
+    assert client.post(f"{STAFF}{declined}/approve/").status_code == 409
+    assert client.post(f"{STAFF}{other}/approve/").status_code == 409
+    assert ApartmentRegistration.objects.get(pk=other).status == "new"
+    assert not Apartment.objects.filter(pilot_approved=True).exists()
 
 
 def test_public_registration_is_rate_limited(settings):

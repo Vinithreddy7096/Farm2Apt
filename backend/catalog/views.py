@@ -1,4 +1,4 @@
-﻿from django.db import transaction
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
@@ -10,7 +10,7 @@ from inventory.models import StockLot
 from suppliers.access import IsProcurement
 
 from .models import LotProductMapping, Product, SellablePack
-from .serializers import LotMappingInput, PackInput, PackUpdate, ProductSerializer
+from .serializers import LotMappingInput, PackInput, PackUpdate, ProductSerializer, ProductUpdate
 from .services import pack_projections
 
 
@@ -56,6 +56,17 @@ def products(request):
     serializer.is_valid(raise_exception=True)
     serializer.save()
     return Response(serializer.data, status=201)
+
+
+@never_cache
+@api_view(["PATCH"])
+@permission_classes([IsProcurement])
+@transaction.atomic
+def product_detail(request, pk):
+    product = get_object_or_404(Product.objects.select_for_update(), pk=pk)
+    serializer = ProductUpdate(product, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    return Response(ProductSerializer(serializer.save()).data)
 
 
 @never_cache

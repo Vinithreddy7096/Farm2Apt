@@ -4,7 +4,7 @@ import re
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -15,7 +15,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
-from accounts.models import Apartment, ApartmentMembership, CoordinatorAssignment, User
+from accounts.models import JOIN_CODE_ALPHABET, Apartment, ApartmentMembership, CoordinatorAssignment, User, new_join_code
 
 from .access import IsApartmentOperator, assigned_apartments, bookable_windows, eligible_apartments
 from .models import ApartmentRegistration, DeliveryWindow, JoinRequest, LaunchWaitlistEntry
@@ -200,6 +200,45 @@ def staff_registration(request, registration_id):
 
 
 @never_cache
+@api_view(["POST"])
+@permission_classes([IsApartmentOperator])
+@transaction.atomic
+def approve_registration(request, registration_id):
+    registration = get_object_or_404(ApartmentRegistration.objects.select_for_update(), pk=registration_id)
+    if registration.status == ApartmentRegistration.Status.ONBOARDED:
+        return Response(StaffRegistration(registration).data)
+    if registration.status == ApartmentRegistration.Status.DECLINED:
+        return Response({"detail": "Reopen this request before approving it."}, status=409)
+
+    # Duplicate submissions lock different registration rows. Serialize hub lookup and creation by name.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(upper(%s), 47982))", [registration.society_name],
+        )
+    matching_hubs = Apartment.objects.select_for_update().filter(
+        Q(city__iexact=registration.city) | Q(city=""),
+        Q(pin_code=registration.pin_code) | Q(pin_code=""),
+        name__iexact=registration.society_name,
+    ).order_by("pk")
+    matches = list(matching_hubs[:2])
+    if len(matches) > 1:
+        return Response({"detail": "Multiple communities match this registration. Review them in Communities first."},
+                        status=409)
+    hub = matches[0] if matches else Apartment(name=registration.society_name)
+    hub.city = hub.city or registration.city
+    hub.pin_code = hub.pin_code or registration.pin_code
+    hub.pilot_approved = True
+    hub.save()
+
+    registration.status = ApartmentRegistration.Status.ONBOARDED
+    registration.note = registration.note or "Approved for the pilot."
+    registration.handled_by = request.user
+    registration.handled_at = timezone.now()
+    registration.save(update_fields=["status", "note", "handled_by", "handled_at"])
+    return Response(StaffRegistration(registration).data)
+
+
+@never_cache
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def community_directory(request):
@@ -215,6 +254,49 @@ def community_directory(request):
         "apartmentmembership", filter=Q(apartmentmembership__active=True, apartmentmembership__user__is_active=True),
     )).prefetch_related(Prefetch("delivery_windows", queryset=upcoming, to_attr="upcoming_windows")).order_by("name", "id")[:20]
     return Response({"apartments": DirectoryApartment(apartments, many=True).data})
+
+
+class JoinCodeThrottle(RegistrationThrottle):
+    """Codes are guessable only by brute force; this keeps that impractical."""
+
+    scope = "join_code"
+
+
+def _directory_apartments():
+    upcoming = DeliveryWindow.objects.filter(active=True, starts_at__gt=timezone.now()).order_by("starts_at", "id")
+    return Apartment.objects.filter(pilot_approved=True).annotate(active_families=Count(
+        "apartmentmembership", filter=Q(apartmentmembership__active=True, apartmentmembership__user__is_active=True),
+    )).prefetch_related(Prefetch("delivery_windows", queryset=upcoming, to_attr="upcoming_windows"))
+
+
+@never_cache
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@throttle_classes([JoinCodeThrottle])
+def join_code(request):
+    """Public lookup behind the lobby QR poster and the invitation-code box."""
+    code = "".join(character for character in request.query_params.get("code", "").upper() if character.isalnum())
+    if len(code) != 8 or any(character not in JOIN_CODE_ALPHABET for character in code):
+        raise ValidationError({"code": "Enter the 8-character code from your RWA or lobby poster."})
+    apartment = _directory_apartments().filter(join_code=code).first()
+    if apartment is None:
+        return Response({"detail": "That code doesn't match a participating apartment."}, status=404)
+    return Response({"apartment": DirectoryApartment(apartment).data})
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([IsApartmentOperator])
+@transaction.atomic
+def staff_join_code(request, apartment_id):
+    """Issues a new code. The old code and any printed posters stop working."""
+    apartment = get_object_or_404(Apartment.objects.select_for_update(), pk=apartment_id)
+    code = new_join_code()
+    while Apartment.objects.filter(join_code=code).exists():
+        code = new_join_code()
+    apartment.join_code = code
+    apartment.save(update_fields=["join_code"])
+    return Response({"join_code": code})
 
 
 @never_cache

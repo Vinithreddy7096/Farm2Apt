@@ -10,6 +10,69 @@ interface Product {
   name: string;
   description: string;
   unit: Unit;
+  category: string;
+  organic: boolean;
+  grade: string;
+  origin: string;
+  distance_km: number | null;
+  storage_tip: string;
+  image_url: string;
+}
+
+const categoryOptions = [
+  ["vegetables", "Vegetables"], ["fruits", "Fruits"], ["leafy", "Leafy Greens"],
+  ["roots", "Root Vegetables"], ["herbs", "Herbs & Greens"], ["staples", "Staples"],
+] as const;
+
+function shopfrontTerms(fields: FormData) {
+  const distance = String(fields.get("distance_km") ?? "").trim();
+  return {
+    description: fields.get("description"),
+    category: fields.get("category"),
+    organic: fields.has("organic"),
+    grade: fields.get("grade"),
+    origin: String(fields.get("origin") ?? "").trim(),
+    distance_km: distance ? Number(distance) : null,
+    storage_tip: String(fields.get("storage_tip") ?? "").trim(),
+    image_url: String(fields.get("image_url") ?? "").trim(),
+  };
+}
+
+/** Details residents see on product cards. They never change the price. */
+function ShopfrontFields({ product }: { product?: Product }) {
+  return (
+    <>
+      <label>Public description<textarea name="description" maxLength={600} rows={3} defaultValue={product?.description} /></label>
+      <div className="intake-field-pair">
+        <label>Shop category
+          <select name="category" defaultValue={product?.category ?? "vegetables"}>
+            {categoryOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label>Quality grade
+          <select name="grade" defaultValue={product?.grade ?? ""}>
+            <option value="">Not graded</option>
+            <option value="A">Grade A</option>
+            <option value="A+">Grade A+</option>
+          </select>
+        </label>
+      </div>
+      <div className="intake-field-pair">
+        <label>Farm origin<input name="origin" maxLength={80} placeholder="e.g., Zaheerabad" defaultValue={product?.origin} /></label>
+        <label>Distance from city (km)
+          <input name="distance_km" type="number" min={0} max={500} inputMode="numeric" defaultValue={product?.distance_km ?? ""} />
+        </label>
+      </div>
+      <label>Storage tip<input name="storage_tip" maxLength={300} placeholder="e.g., Refrigerate after 2 days" defaultValue={product?.storage_tip} /></label>
+      <label>Photo link
+        <input name="image_url" maxLength={500} placeholder="https://… or /landing/produce.jpg" defaultValue={product?.image_url} />
+      </label>
+      <label className="staff-catalog-check">
+        <input name="organic" type="checkbox" defaultChecked={product?.organic} />
+        Verified organic
+      </label>
+    </>
+  );
 }
 
 interface Pack {
@@ -20,6 +83,7 @@ interface Pack {
   unit: Unit;
   inventory_quantity: string;
   price_paise: number;
+  mrp_paise: number | null;
   price_version: string;
   published: boolean;
   available_packs: number;
@@ -69,6 +133,10 @@ function PackEditor({ catalog, pack, busy, submit, close }: {
               pattern="[0-9]+([.][0-9]{1,2})?" defaultValue={pack && (pack.price_paise / 100).toFixed(2)} />
           </label>
         </div>
+        <label>MRP per pack (₹, optional)
+          <input name="mrp" inputMode="decimal" maxLength={11} pattern="[0-9]+([.][0-9]{1,2})?"
+            defaultValue={pack?.mrp_paise ? (pack.mrp_paise / 100).toFixed(2) : ""} />
+        </label>
         <label className="staff-catalog-check">
           <input name="published" type="checkbox" defaultChecked={pack?.published} />
           Publish to eligible residents
@@ -87,6 +155,7 @@ export default function StaffCatalog({ heading: Heading = "h1" }: { heading?: "h
   const [search, setSearch] = useState("");
   const [publication, setPublication] = useState("all");
   const [editingId, setEditingId] = useState<number>();
+  const [editingProductId, setEditingProductId] = useState<number>();
   const [lotId, setLotId] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -125,9 +194,17 @@ export default function StaffCatalog({ heading: Heading = "h1" }: { heading?: "h
   function submitProduct(event: FormEvent<HTMLFormElement>) {
     void change(event, async (fields) => {
       await writeStaff(catalogPath + "products/", {
-        name: fields.get("name"), description: fields.get("description"), unit: fields.get("unit"),
+        name: fields.get("name"), unit: fields.get("unit"), ...shopfrontTerms(fields),
       });
       return "Company product created.";
+    });
+  }
+
+  function saveProduct(event: FormEvent<HTMLFormElement>, product: Product) {
+    void change(event, async (fields) => {
+      await writeStaff(catalogPath + "products/" + product.id + "/", { name: fields.get("name"), ...shopfrontTerms(fields) }, "PATCH");
+      setEditingProductId(undefined);
+      return "Product details saved.";
     });
   }
 
@@ -137,6 +214,7 @@ export default function StaffCatalog({ heading: Heading = "h1" }: { heading?: "h
         name: fields.get("name"),
         inventory_quantity: fields.get("inventory_quantity"),
         price_paise: parseRate(String(fields.get("price"))),
+        mrp_paise: String(fields.get("mrp") ?? "").trim() ? parseRate(String(fields.get("mrp"))) : null,
         published: fields.has("published"),
       };
       if (pack) {
@@ -235,14 +313,49 @@ export default function StaffCatalog({ heading: Heading = "h1" }: { heading?: "h
                 <form onSubmit={submitProduct}>
                   <fieldset className="intake-fields" disabled={busy}>
                     <label>Product name<input name="name" required maxLength={120} /></label>
-                    <label>Public description<textarea name="description" maxLength={600} rows={3} /></label>
                     <label>Base inventory unit
                       <select name="unit" defaultValue="kg">{units.map((unit) => <option key={unit}>{unit}</option>)}</select>
                     </label>
+                    <ShopfrontFields />
                     <div><button type="submit">Create product</button></div>
                   </fieldset>
                 </form>
               </section>
+              {catalog.products.length > 0 && (
+                <section className="intake-card" aria-labelledby="catalog-products">
+                  <h2 id="catalog-products">Shopfront details</h2>
+                  <p className="intake-muted">Category, origin, grade and photo shown to residents. Prices stay on the packs.</p>
+                  <ul className="staff-catalog-products">
+                    {catalog.products.map((product) => (
+                      <li key={product.id}>
+                        <div className="intake-heading">
+                          <div>
+                            <h3>{product.name}</h3>
+                            <p className="intake-muted">
+                              {categoryOptions.find(([value]) => value === product.category)?.[1] ?? product.category}
+                              {product.origin && " · " + product.origin}{product.grade && " · Grade " + product.grade}{product.organic && " · Organic"}
+                            </p>
+                          </div>
+                          <button type="button" className="staff-outline" disabled={busy || editingProductId === product.id}
+                            aria-label={"Edit details of " + product.name} onClick={() => setEditingProductId(product.id)}>Edit details</button>
+                        </div>
+                        {editingProductId === product.id && (
+                          <form onSubmit={(event) => saveProduct(event, product)}>
+                            <fieldset className="intake-fields" disabled={busy}>
+                              <label>Product name<input name="name" required maxLength={120} defaultValue={product.name} /></label>
+                              <ShopfrontFields product={product} />
+                              <div className="intake-actions">
+                                <button type="submit">Save details</button>
+                                <button type="button" className="staff-outline" onClick={() => setEditingProductId(undefined)}>Cancel editing</button>
+                              </div>
+                            </fieldset>
+                          </form>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <section className="intake-card" aria-labelledby="catalog-map-lot">
                 <h2 id="catalog-map-lot" tabIndex={-1}>Map a received lot</h2>
                 <p className="intake-muted">Review the receipt label and choose the company product it represents.</p>

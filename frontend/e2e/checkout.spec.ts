@@ -64,6 +64,8 @@ async function reviewTomatoes(page: Page) {
   await expect(page.getByRole("heading", { name: "Resident workspace" })).toBeVisible();
   await expect(page.getByText("Sold out", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add 500 g pack of Farm tomatoes" }).click();
+  await page.getByRole("button", { name: "View cart" }).click();
+  await page.getByRole("button", { name: "Proceed to checkout" }).click();
   await page.getByLabel("Delivery window").selectOption(String(windowFixture.id));
   await page.getByRole("button", { name: "Review order" }).click();
   await expect(page.getByRole("heading", { name: "Review your order" })).toBeVisible();

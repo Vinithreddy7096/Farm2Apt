@@ -30,21 +30,21 @@ def checkout(request):
         order, created = place_order(request.user, **input_data.validated_data)
     except CheckoutConflict as exc:
         return Response(exc.data, status=409)
-    return Response(order_data(order), status=201 if created else 200)
+    return Response(order_data(order, resident=True), status=201 if created else 200)
 
 
 @never_cache
 @api_view(["GET"])
 def orders(request):
-    owned = Order.objects.filter(resident=request.user).select_related("campaign").prefetch_related("items")
-    return Response({"orders": [order_data(order) for order in owned]})
+    owned = Order.objects.filter(resident=request.user).select_related("campaign", "fulfillment")         .prefetch_related("items", "fulfillment__events")
+    return Response({"orders": [order_data(order, resident=True) for order in owned]})
 
 
 @never_cache
 @api_view(["GET"])
 def order_detail(request, pk):
-    owned = Order.objects.filter(resident=request.user).select_related("campaign").prefetch_related("items")
-    return Response(order_data(get_object_or_404(owned, pk=pk)))
+    owned = Order.objects.filter(resident=request.user).select_related("campaign", "fulfillment")         .prefetch_related("items", "fulfillment__events")
+    return Response(order_data(get_object_or_404(owned, pk=pk), resident=True))
 
 
 @never_cache
@@ -77,4 +77,4 @@ def resident_cancel(request, pk):
         order = cancel_own_order(pk, request.user, **input_data.validated_data)
     except CheckoutConflict as exc:
         return Response(exc.data, status=409)
-    return Response(order_data(order))
+    return Response(order_data(order, resident=True))

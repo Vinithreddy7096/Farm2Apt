@@ -77,6 +77,8 @@ test("real staged checkout survives a lost response and staff cancellation resto
 
     await resident.reload();
     await resident.getByRole("button", { name: "Add 500 g pack of " + name, exact: true }).click();
+    await resident.getByRole("button", { name: "View cart" }).click();
+    await resident.getByRole("button", { name: "Proceed to checkout" }).click();
     await resident.getByLabel("Apartment").selectOption(String(apartment.id));
     await resident.getByLabel("Delivery window").selectOption(String(window.id));
     await resident.getByRole("button", { name: "Review order" }).click();

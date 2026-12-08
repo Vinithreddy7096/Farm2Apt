@@ -7,6 +7,7 @@ import {
 } from "./community";
 import EnrollmentPanel from "./EnrollmentPanel";
 import HubDetailsPanel from "./HubDetailsPanel";
+import InvitePanel from "./InvitePanel";
 import JoinRequestsPanel from "./JoinRequestsPanel";
 import RegistrationRequests from "./RegistrationRequests";
 import WindowsPanel from "./WindowsPanel";
@@ -33,6 +34,11 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
     try {
       const result = await intakeRequest<{ communities: StaffCommunity[] }>(staffCommunities);
       setCommunities(result.communities);
+      setSelected((current) => {
+        if (!current) return current;
+        const summary = result.communities.find(({ id }) => id === current.id);
+        return summary ? { ...current, ...summary } : current;
+      });
     } catch (cause) {
       setError(communityError(cause));
     }
@@ -82,6 +88,13 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
       setSelected((current) => current && { ...current, ...updated });
       setCommunities((items) => items?.map((item) => item.id === updated.id ? updated : item));
     }, approved ? "Apartment approved for the pilot." : "Pilot access paused.");
+  }
+
+  function newJoinCode(apartmentId: number) {
+    return mutate(async () => {
+      const { join_code } = await intakeRequest<{ join_code: string }>(`${staffCommunities}${apartmentId}/join-code/`, { method: "POST", body: {} });
+      setSelected((current) => current && current.id === apartmentId ? { ...current, join_code } : current);
+    }, "New invitation code issued. Reprint the lobby poster.");
   }
 
   function saveHubDetails(apartmentId: number, body: object) {
@@ -174,6 +187,7 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
               </button>
             </section>
             <HubDetailsPanel apartment={selected} busy={busy} onSave={(body) => saveHubDetails(selected.id, body)} />
+            {selected.pilot_approved && <InvitePanel apartment={selected} busy={busy} onNewCode={() => newJoinCode(selected.id)} />}
             <EnrollmentPanel coordinator records={selected.coordinators} busy={busy}
               onSave={(username, active) => updateEnrollment(selected.id, "coordinators", username, active)} />
             <EnrollmentPanel records={selected.memberships} busy={busy}
@@ -186,7 +200,7 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
       <JoinRequestsPanel heading={DetailHeading} onDecided={(apartmentId) => {
         if (selected?.id === apartmentId) void select(apartmentId);
       }} />
-      <RegistrationRequests heading={DetailHeading} />
+      <RegistrationRequests heading={DetailHeading} onApproved={refresh} />
     </section>
   );
 }
