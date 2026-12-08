@@ -3,6 +3,7 @@ import { csrfToken } from "../api/session";
 import { workspacePath } from "../workspace/routes";
 import { howItWorksPath } from "./HowItWorksPage";
 import { Icon, type IconName } from "./icons";
+import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
 import "./landing.css";
 import "./howItWorks.css";
@@ -12,13 +13,6 @@ import "./register.css";
 export const registerApartmentPath = "/register-apartment";
 const aboutPath = "/about";
 
-const nav = [
-  { href: howItWorksPath, label: "How It Works" },
-  { href: registerApartmentPath, label: "For Apartments", current: true },
-  { href: "/#for-farmers", label: "For Farmers" },
-  { href: "/#pricing", label: "Pricing" },
-  { href: "#contact", label: "Contact" },
-];
 
 const benefits: Array<{ icon: IconName; title: string; text: string }> = [
   { icon: "truck", title: "Scheduled Deliveries", text: "Predictable morning drop-offs on your society's preferred days, organized by tower and flat number for effortless gate-to-door distribution." },
@@ -38,20 +32,6 @@ const days = [
   { value: "thu", label: "Thu" }, { value: "fri", label: "Fri" }, { value: "sat", label: "Sat" }, { value: "sun", label: "Sun" },
 ];
 
-const footerLinks = [
-  { href: howItWorksPath, label: "How It Works" },
-  { href: aboutPath, label: "About Us" },
-  { href: registerApartmentPath, label: "Register Apartment", current: true },
-  { href: "/join-community", label: "Join Community" },
-  { href: workspacePath("farmer"), label: "Become a Farmer Partner" },
-  { href: "/#availability-checker", label: "Availability Checker" },
-  { href: "/#pricing", label: "Pricing & Savings" },
-  { href: "/#faqs", label: "FAQs" },
-  { href: "#contact", label: "Contact & Support" },
-  { href: "#privacy", label: "Privacy Policy" },
-  { href: "#terms", label: "Terms & Conditions" },
-  { href: "#refund", label: "Refund & Cancellation Policy" },
-];
 
 type Field = "society_name" | "city" | "pin_code" | "total_flats" | "contact_name" | "mobile_number" | "email" | "delivery_days";
 type Errors = Partial<Record<Field, string>>;
@@ -244,7 +224,7 @@ export default function RegisterApartmentPage() {
   return (
     <div className="landing hiw home register">
       <a className="landing-skip" href="#register-content">Skip to content</a>
-      <SiteHeader nav={nav} />
+      <SiteHeader />
       <main id="register-content" tabIndex={-1} className="hiw-container register-main">
         <div className="register-intro">
           <p className="register-badge"><Icon name="apartment" size={18} />For RWAs &amp; Community Managers</p>
@@ -280,25 +260,7 @@ export default function RegisterApartmentPage() {
           <RegistrationForm />
         </section>
       </main>
-      <footer className="hiw-footer register-footer" id="contact">
-        <div className="hiw-container">
-          <div className="hiw-footer-grid register-footer-grid">
-            <div>
-              <a className="hiw-brand" href="/">
-                <span className="home-brand-mark"><Icon name="leaf" size={16} /></span>
-                Farm2Apartment
-              </a>
-              <p>Connecting urban apartment communities directly with verified Indian farms for fresh, traceable daily produce.</p>
-            </div>
-            <nav aria-label="Footer">
-              {footerLinks.map(({ href, label, current }) => (
-                <a key={label} href={href} aria-current={current ? "page" : undefined}>{label}</a>
-              ))}
-            </nav>
-          </div>
-          <p className="hiw-copyright">© 2025 Farm2Apartment. All rights reserved. | Support: +91 80 4568 9000 | support@farm2apartment.in</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

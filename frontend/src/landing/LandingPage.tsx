@@ -6,6 +6,7 @@ import AboutPage, { aboutPath } from "./AboutPage";
 import JoinCommunityPage, { joinCommunityPath } from "./JoinCommunityPage";
 import RegisterApartmentPage, { registerApartmentPath } from "./RegisterApartmentPage";
 import { Icon, type IconName } from "./icons";
+import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
 import "./landing.css";
 import "./howItWorks.css";
@@ -28,13 +29,6 @@ export default function LandingPage() {
   return <Page />;
 }
 
-const nav = [
-  { href: "#how-it-works", label: "How It Works" },
-  { href: "#for-apartments", label: "For Apartments" },
-  { href: "#for-farmers", label: "For Farmers" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#contact", label: "Contact" },
-];
 
 const steps: Array<{ icon: IconName; title: string; text: string }> = [
   { icon: "groupAdd", title: "Join", text: "Select your apartment community or register your society to unlock group-buying access." },
@@ -72,20 +66,6 @@ const faqs = [
   },
 ];
 
-const footerLinks = [
-  { href: "#how-it-works", label: "How It Works" },
-  { href: aboutPath, label: "About Us" },
-  { href: registerApartmentPath, label: "Register Apartment" },
-  { href: joinCommunityPath, label: "Join Community" },
-  { href: "#for-farmers", label: "Become a Farmer Partner" },
-  { href: "#availability-checker", label: "Availability Checker" },
-  { href: "#pricing", label: "Pricing & Savings" },
-  { href: "#faqs", label: "FAQs" },
-  { href: "#contact", label: "Contact & Support" },
-  { href: "#privacy", label: "Privacy Policy" },
-  { href: "#terms", label: "Terms & Conditions" },
-  { href: "#refund", label: "Refund & Cancellation Policy" },
-];
 
 function AvailabilityChecker() {
   const [result, setResult] = useState<{ ok: boolean; text: string }>();
@@ -169,7 +149,7 @@ function HomePage() {
   return (
     <div className="landing hiw home">
       <a className="landing-skip" href="#landing-content">Skip to content</a>
-      <SiteHeader nav={nav} />
+      <SiteHeader />
 
       <main className="landing-main" id="landing-content" tabIndex={-1}>
         {(!online || offlineShell) && (
@@ -342,20 +322,7 @@ function HomePage() {
         </section>
       </main>
 
-      <footer className="hiw-footer home-footer" id="contact">
-        <div className="hiw-container">
-          <div className="hiw-footer-grid home-footer-grid">
-            <div>
-              <a className="hiw-brand" href="/">Farm2Apartment</a>
-              <p>Connecting nearby Indian farms with modern gated communities for transparent, farm-fresh daily produce.</p>
-            </div>
-            <nav aria-label="Footer">
-              {footerLinks.map(({ href, label }) => <a key={label} href={href}>{label}</a>)}
-            </nav>
-          </div>
-          <p className="hiw-copyright">© 2025 Farm2Apartment. All rights reserved. | Support: +91 80 4568 9000 | support@farm2apartment.in</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

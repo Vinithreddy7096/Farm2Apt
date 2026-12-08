@@ -1,5 +1,8 @@
 import { workspacePath } from "../workspace/routes";
 import { Icon, type IconName } from "./icons";
+import SiteFooter from "./SiteFooter";
+import SiteHeader from "./SiteHeader";
+import "./home.css";
 import "./landing.css";
 import "./howItWorks.css";
 
@@ -51,32 +54,12 @@ const benefits = [
   },
 ];
 
-const nav = [
-  { href: howItWorksPath, label: "How it works", current: true },
-  { href: "/#for-apartments", label: "For apartments" },
-  { href: "/#for-farmers", label: "For farmers" },
-];
 
 export default function HowItWorksPage() {
   return (
-    <div className="landing hiw">
+    <div className="landing hiw home">
       <a className="landing-skip" href="#hiw-content">Skip to content</a>
-      <header className="hiw-header">
-        <div className="hiw-container hiw-header-row">
-          <a className="hiw-brand" href="/">
-            <img src="/icon.svg" alt="" width="32" height="32" />
-            Farm2Apartment
-          </a>
-          <nav className="hiw-nav" aria-label="Explore Farm2Apartment">
-            {nav.map(({ href, label, current }) => (
-              <a key={href} href={href} aria-current={current ? "page" : undefined}>{label}</a>
-            ))}
-          </nav>
-          <nav aria-label="Account">
-            <a className="hiw-button hiw-button--small" href={residentSignInHref}>Sign in</a>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main id="hiw-content" tabIndex={-1}>
         <section className="hiw-container hiw-hero" aria-labelledby="hiw-title">
@@ -208,31 +191,7 @@ export default function HowItWorksPage() {
         </section>
       </main>
 
-      <footer className="hiw-footer">
-        <div className="hiw-container">
-          <div className="hiw-footer-grid">
-            <div>
-              <a className="hiw-brand" href="/">
-                <img src="/icon.svg" alt="" width="28" height="28" loading="lazy" />
-                Farm2Apartment
-              </a>
-              <p>Managed farm-to-community commerce connecting urban apartment residents with verified local farmers within 50 km.</p>
-            </div>
-            <nav aria-label="Platform">
-              <h2>Platform</h2>
-              <a href={howItWorksPath} aria-current="page">How it works</a>
-              <a href="/#for-apartments">For apartments</a>
-              <a href="/#for-farmers">For farmers</a>
-            </nav>
-            <nav aria-label="Get started">
-              <h2>Get started</h2>
-              <a href={residentSignInHref}>Resident sign-in</a>
-              <a href={workspacePath("farmer")}>Supplier workspace</a>
-            </nav>
-          </div>
-          <p className="hiw-copyright">© {new Date().getFullYear()} Farm2Apartment. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
