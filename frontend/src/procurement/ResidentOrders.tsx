@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { intakeRequest } from "../api/intake";
 import { formatRate, staffError, writeStaff } from "../api/procurement";
+import OrderSupport from "./OrderSupport";
 
 interface StagedOrder {
   id: number;
@@ -25,6 +26,7 @@ export default function ResidentOrders({ heading: Heading }: { heading: "h1" | "
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<number>();
   const [load, setLoad] = useState(0);
+  const [traced, setTraced] = useState<number>();
 
   useEffect(() => {
     let active = true;
@@ -71,7 +73,11 @@ export default function ResidentOrders({ heading: Heading }: { heading: "h1" | "
           <ul>
             {order.items.map((item) => <li key={item.pack_id}>{item.quantity} × {item.product_name} ({item.name})</li>)}
           </ul>
-          <p><strong>{formatRate(order.total_paise)}</strong> · Payment not collected</p>
+          <p><strong>{formatRate(order.total_paise)}</strong></p>
+          <button type="button" aria-expanded={traced === order.id} onClick={() => {
+            setTraced((current) => current === order.id ? undefined : order.id);
+          }}>Trace order #{order.id}</button>
+          {traced === order.id && <OrderSupport orderId={order.id} />}
           {order.status === "staged" && (
             <form onSubmit={(event) => void cancel(event, order.id)}>
               <label>Cancellation reason<input name="reason" required maxLength={500} /></label>

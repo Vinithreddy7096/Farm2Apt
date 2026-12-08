@@ -29,6 +29,14 @@ test("the Stitch sign-in page sends Google sign-in to the configured Auth0 conne
       const address = server.httpServer.address();
       if (!address || typeof address === "string") throw new Error("Sign-in preview did not bind to a port.");
       const base = "http://127.0.0.1:" + address.port;
+      const signedIn = { id: 1, roles: [], scopes: { apartment_ids: [], supplier_ids: [] } };
+      await page.route("**/api/v1/me/", (route) => route.fulfill({ json: signedIn }));
+      await page.goto(base + "/workspaces/procurement");
+      await expect(page.getByRole("heading", { name: "No workspace assigned" })).toBeVisible();
+      await page.getByRole("link", { name: "Farm2Apartment", exact: true }).click();
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
+      await page.unroute("**/api/v1/me/");
       await page.route("**/api/v1/me/", (route) => route.fulfill({ status: 403 }));
       await page.route("https://login.example.invalid/**", (route) => route.fulfill({ body: "Auth0 test page" }));
       await page.goto(base + "/workspaces/procurement");

@@ -5,6 +5,13 @@ from accounts.models import ApartmentMembership, CoordinatorAssignment
 from . import views
 
 urlpatterns = [
+    path("apartment-registrations/", views.apartment_registration),
+    path("staff/apartment-registrations/", views.staff_registrations),
+    path("staff/apartment-registrations/<int:registration_id>/", views.staff_registration),
+    path("communities/directory/", views.community_directory),
+    path("communities/join-requests/", views.join_requests),
+    path("staff/join-requests/", views.staff_join_requests),
+    path("staff/join-requests/<int:request_id>/decision/", views.staff_join_decision),
     path("communities/", views.resident_communities),
     path("communities/<int:apartment_id>/delivery-windows/", views.resident_windows),
     path("coordinator/communities/", views.coordinator_communities),

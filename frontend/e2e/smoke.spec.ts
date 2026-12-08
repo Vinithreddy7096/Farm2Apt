@@ -13,9 +13,20 @@ test("public landing page works without the session API", async ({ page }) => {
   await page.route("**/api/v1/me/", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
-  await page.getByRole("link", { name: "How it works", exact: true }).first().click();
+  await page.getByRole("button", { name: "Toggle menu" }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "How It Works" }).click();
   await expect(page).toHaveURL(/#how-it-works$/);
   await expect(page.getByRole("heading", { name: "From nearby farms to your apartment" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+  await page.getByRole("link", { name: "See the full process" }).click();
+  await expect(page).toHaveURL(/\/how-it-works$/);
+  await expect(page.getByRole("heading", {
+    name: "One unified supply chain from 50 km farms to your apartment gate.",
+  })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Scheduled community delivery" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Join your community" }).last()).toHaveAttribute("href", "/join-community");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => window.innerWidth),
   );
@@ -24,7 +35,7 @@ test("public landing page works without the session API", async ({ page }) => {
 test("anonymous visitor can reach sign-in from the landing page", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Procurement|Apartment Operations/i })).toHaveCount(0);
-  await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Login" }).click();
   await expect(page.getByRole("heading", { name: "Sign in to Resident Workspace", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
@@ -41,6 +52,8 @@ test("farmer signs in to supplier shell", async ({ page }) => {
     scopes: { apartment_ids: [], supplier_ids: [expect.any(Number)] },
   });
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
+  await page.goto("/workspaces/farmer");
   await expect(page.getByRole("heading", { name: "Supplier workspace" })).toBeVisible();
 });
 

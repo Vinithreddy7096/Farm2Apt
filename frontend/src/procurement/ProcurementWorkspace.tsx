@@ -4,6 +4,7 @@ import StaffCatalog from "../catalog/StaffCatalog";
 import ProcurementPortal from "../intake/ProcurementPortal";
 import PurchaseOrders from "./PurchaseOrders";
 import ResidentOrders from "./ResidentOrders";
+import OperationsHealth from "./OperationsHealth";
 
 const panels = {
   "Supplier intake": ProcurementPortal,
@@ -11,6 +12,7 @@ const panels = {
   "Catalog": StaffCatalog,
   "Resident orders": ResidentOrders,
   "Campaigns": StaffCampaigns,
+  "Operations health": OperationsHealth,
 };
 
 export default function ProcurementWorkspace({ heading }: { heading: "h1" | "h2" }) {

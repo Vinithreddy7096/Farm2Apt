@@ -2,13 +2,20 @@ import { useAuth0 } from "@auth0/auth0-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { getIdentity, signIn, signInWithAuth0, signOut, WorkspaceAccessError, type Identity } from "./api/session";
 import useOnline from "./checkout/useOnline";
-import LandingPage, { signInRequested } from "./landing/LandingPage";
+import LandingPage, { isPublicPath, signInRequested } from "./landing/LandingPage";
 import { SignInFrame } from "./workspace/frames";
 import { workspaceFromPath, workspacePath, workspaceSignInTitle } from "./workspace/routes";
 import Workspace from "./workspace/Workspace";
 
 const query = new URLSearchParams(window.location.search);
 const auth0Callback = query.has("state") && (query.has("code") || query.has("error"));
+const homeRequested = isPublicPath(window.location.pathname) && !signInRequested && !auth0Callback;
+
+/** A public page that asked for sign-in, such as Join Your Community, to return to afterwards. */
+function publicReturnPath() {
+  const path = window.location.pathname;
+  return path !== "/" && isPublicPath(path) ? path : null;
+}
 
 interface ShellProps {
   identity: Identity | null | undefined;
@@ -94,7 +101,7 @@ export default function App({ auth0Enabled = true }: { auth0Enabled?: boolean })
     setBusy(true);
     setError("");
     const workspace = workspaceFromPath();
-    const returnTo = workspace ? workspacePath(workspace) : "/";
+    const returnTo = workspace ? workspacePath(workspace) : publicReturnPath() ?? "/";
     try {
       if (entryOrigin !== window.location.origin) {
         const destination = new URL(returnTo, entryOrigin);
@@ -118,7 +125,7 @@ export default function App({ auth0Enabled = true }: { auth0Enabled?: boolean })
   }, [entryOrigin, loginWithRedirect, usingAuth0]);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || homeRequested) return;
     const url = new URL(window.location.href);
     const method = url.searchParams.get("sign-in");
     if (auth0Enabled && (method === "google" || method === "login" || method === "signup")) {
@@ -161,8 +168,15 @@ export default function App({ auth0Enabled = true }: { auth0Enabled?: boolean })
     }
   }
 
+  useEffect(() => {
+    const back = publicReturnPath();
+    if (identity && back && !homeRequested) window.location.replace(back);
+  }, [identity]);
+
   const workspace = workspaceFromPath();
-  if (!signInRequested && !workspace && !(auth0Enabled && auth0Callback) && !usingAuth0 && !identity) return <LandingPage />;
+  if (homeRequested) return <LandingPage />;
+  // Don't mount a workspace (which rewrites the URL) while returning to the public page that asked for sign-in.
+  if (identity && !homeRequested && publicReturnPath()) return <p role="status" className="shell-loading">Returning…</p>;
   const allowSignup = !workspace || workspace === "resident" || workspace === "farmer";
 
   return (

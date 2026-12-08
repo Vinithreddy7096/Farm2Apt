@@ -20,6 +20,12 @@ In a separate release job or maintenance shell, map the migration secret to `DAT
 
 If smoke fails, capture the symptom, roll back Render to its last verified deployment, and promote the corresponding previously verified Vercel deployment when both are compatible with the applied schema. Review Django migration reversibility and restoration options before any schema rollback.
 
+## Phase 7 release verification
+
+- Apply Phase 6 and Phase 7 migrations through the staging release credential. Verify `python manage.py migrate --check` before switching app and worker revisions.
+- Grant runtime SELECT and INSERT on support history and USAGE on its ID sequence. For the heartbeat table, grant SELECT, INSERT and column-level UPDATE on `last_completed_at`. Verify that runtime cannot change schema or update, delete or truncate append-only audit records. Verify Data API remains disabled.
+- Point the web app and worker at the same private broker. Verify task heartbeats and rehearsal outcomes with the runtime role. [Incident response](incident-response.md) · [Backup and restore](backup-restore.md)
+
 ## Smoke evidence
 
 - Verify `GET /api/v1/health/` returns HTTP 200 and `{"status":"ok"}` using the runtime credential.
@@ -34,7 +40,7 @@ The rehearsal exercises campaigns, sandbox payments and refunds, fulfillment, an
 
 ### Prepare staging
 
-1. Deploy the verified Phase 5 revision. Staging currently serves `main`, which predates Phases 2–5, so decide how those phases reach the deployed branch first.
+1. Confirm the active web and worker revisions contain the verified Phase 5 code. Deploy a compatible revision if either service is behind.
 2. Create a Render Key Value (Redis) instance in the backend's region. Set `CELERY_BROKER_URL` to its internal URL on the web service and on the worker.
 3. Create one Render background worker from the same `backend/Dockerfile` and runtime database credential as the web service. Use the start command `celery -A config.celery:app worker --beat --pool solo --concurrency=1 --schedule=/tmp/celerybeat-schedule --loglevel=INFO`. Run exactly one instance, because it also runs the cutoff, payment, and notification schedules.
 4. On the web service and the worker, set `APP_ENV=staging`, `STAGED_CHECKOUT_ENABLED=1`, `SANDBOX_INTEGRATIONS_ENABLED=1`, and the same `SIMULATED_PAYMENT_WEBHOOK_SECRET`. Generate the secret with at least 32 random characters. Django refuses to start with a shorter one.

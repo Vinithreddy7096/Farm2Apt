@@ -155,7 +155,7 @@ test("installable production shell reveals no resident information offline", asy
   const base = "http://127.0.0.1:" + listen.port;
   try {
     await mockShop(page, (route) => route.abort());
-    await page.goto(base);
+    await page.goto(base + "/workspaces/resident");
     await expect(page.getByText("Gulmohar Residency", { exact: true }).first()).toBeAttached();
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe("activated");
     const cdp = await context.newCDPSession(page);

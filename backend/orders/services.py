@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from accounts.models import Apartment, ApartmentMembership, User
 from campaigns.models import Campaign
@@ -31,7 +31,15 @@ class CheckoutConflict(Exception):
             self.data["quote"] = quote
 
 
+class CheckoutPaused(APIException):
+    status_code = 503
+    default_detail = "Checkout is paused. Existing orders are still available."
+    default_code = "checkout_paused"
+
+
 def _require_checkout():
+    if settings.CHECKOUT_PAUSED:
+        raise CheckoutPaused()
     if not settings.STAGED_CHECKOUT_ENABLED:
         raise PermissionDenied("Staged checkout is unavailable.")
 

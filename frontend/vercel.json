@@ -13,6 +13,22 @@
       "destination": "https://farm2apt-backend.onrender.com/api/:path*"
     },
     {
+      "source": "/join-community",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register-apartment",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/how-it-works",
+      "destination": "/index.html"
+    },
+    {
       "source": "/workspaces/:workspace",
       "destination": "/index.html"
     }

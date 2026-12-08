@@ -6,6 +6,9 @@ import {
   staffCommunities, type StaffWindow,
 } from "./community";
 import EnrollmentPanel from "./EnrollmentPanel";
+import HubDetailsPanel from "./HubDetailsPanel";
+import JoinRequestsPanel from "./JoinRequestsPanel";
+import RegistrationRequests from "./RegistrationRequests";
 import WindowsPanel from "./WindowsPanel";
 import "./communities.css";
 
@@ -79,6 +82,14 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
       setSelected((current) => current && { ...current, ...updated });
       setCommunities((items) => items?.map((item) => item.id === updated.id ? updated : item));
     }, approved ? "Apartment approved for the pilot." : "Pilot access paused.");
+  }
+
+  function saveHubDetails(apartmentId: number, body: object) {
+    return mutate(async () => {
+      const updated = await intakeRequest<StaffCommunity>(`${staffCommunities}${apartmentId}/`, { method: "PATCH", body });
+      setSelected((current) => current && { ...current, ...updated });
+      setCommunities((items) => items?.map((item) => item.id === updated.id ? updated : item));
+    }, "Hub details saved.");
   }
 
   function updateEnrollment(id: number, key: "coordinators" | "memberships", username: string, active: boolean) {
@@ -162,6 +173,7 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
                 {selected.pilot_approved ? "Pause pilot access" : "Approve for pilot"}
               </button>
             </section>
+            <HubDetailsPanel apartment={selected} busy={busy} onSave={(body) => saveHubDetails(selected.id, body)} />
             <EnrollmentPanel coordinator records={selected.coordinators} busy={busy}
               onSave={(username, active) => updateEnrollment(selected.id, "coordinators", username, active)} />
             <EnrollmentPanel records={selected.memberships} busy={busy}
@@ -171,6 +183,10 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
           </section>
         ) : <p className="intake-muted">Select an apartment to manage approval, accounts and delivery windows.</p>}
       </div>
+      <JoinRequestsPanel heading={DetailHeading} onDecided={(apartmentId) => {
+        if (selected?.id === apartmentId) void select(apartmentId);
+      }} />
+      <RegistrationRequests heading={DetailHeading} />
     </section>
   );
 }
