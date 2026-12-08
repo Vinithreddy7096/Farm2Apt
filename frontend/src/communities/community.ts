@@ -9,6 +9,10 @@ export interface Community {
 
 export interface StaffCommunity extends Community {
   pilot_approved: boolean;
+  locality: string;
+  city: string;
+  pin_code: string;
+  towers: string[];
 }
 
 export interface Enrollment {

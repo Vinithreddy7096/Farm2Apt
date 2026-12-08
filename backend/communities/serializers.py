@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime
 
 from django.utils import timezone
@@ -6,7 +7,7 @@ from rest_framework import serializers
 
 from accounts.models import Apartment
 
-from .models import DeliveryWindow
+from .models import ApartmentRegistration, DeliveryWindow, JoinRequest
 
 
 class ApartmentSummary(serializers.ModelSerializer):
@@ -15,10 +16,26 @@ class ApartmentSummary(serializers.ModelSerializer):
         fields = ("id", "name")
 
 
+def indian_mobile(value):
+    digits = "".join(value.split())
+    if not re.fullmatch(r"[6-9][0-9]{9}", digits):
+        raise serializers.ValidationError("Enter a 10-digit Indian mobile number.")
+    return digits
+
+
 class StaffApartment(ApartmentSummary):
+    pin_code = serializers.RegexField(r"^([1-9][0-9]{5})?$", required=False, allow_blank=True,
+                                      error_messages={"invalid": "Enter a valid 6-digit PIN code."})
+    towers = serializers.ListField(child=serializers.CharField(max_length=60), required=False, max_length=50)
+
     class Meta(ApartmentSummary.Meta):
-        fields = (*ApartmentSummary.Meta.fields, "pilot_approved")
+        fields = (*ApartmentSummary.Meta.fields, "pilot_approved", "locality", "city", "pin_code", "towers")
         read_only_fields = ("pilot_approved",)
+
+    def validate_towers(self, value):
+        if len({tower.casefold() for tower in value}) != len(value):
+            raise serializers.ValidationError("List each tower once.")
+        return value
 
 
 class ApartmentEdit(StaffApartment):
@@ -96,3 +113,88 @@ class CoordinatorApartment(ApartmentSummary):
 
     class Meta(ApartmentSummary.Meta):
         fields = (*ApartmentSummary.Meta.fields, "windows")
+
+
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+class RegistrationInput(serializers.ModelSerializer):
+    request_key = serializers.UUIDField()
+    pin_code = serializers.RegexField(r"^[1-9][0-9]{5}$", error_messages={"invalid": "Enter a valid 6-digit PIN code."})
+    total_flats = serializers.IntegerField(min_value=10, max_value=100000)
+    mobile_number = serializers.CharField(max_length=20)
+    delivery_days = serializers.ListField(child=serializers.ChoiceField(choices=WEEKDAYS), max_length=7)
+
+    class Meta:
+        model = ApartmentRegistration
+        fields = ("request_key", "society_name", "city", "pin_code", "total_flats", "contact_name",
+                  "mobile_number", "email", "delivery_days")
+
+    def validate_mobile_number(self, value):
+        return indian_mobile(value)
+
+    def validate_delivery_days(self, value):
+        if len(set(value)) != len(value) or len(value) < 2:
+            raise serializers.ValidationError("Choose two or more different delivery days.")
+        return sorted(value, key=WEEKDAYS.index)
+
+
+class StaffRegistration(serializers.ModelSerializer):
+    class Meta:
+        model = ApartmentRegistration
+        fields = ("id", "society_name", "city", "pin_code", "total_flats", "contact_name", "mobile_number",
+                  "email", "delivery_days", "status", "note", "handled_at", "created_at")
+
+
+class RegistrationFollowUp(serializers.Serializer):
+    status = serializers.ChoiceField(choices=ApartmentRegistration.Status.choices)
+    note = serializers.CharField(max_length=500)
+
+
+class DirectoryApartment(serializers.ModelSerializer):
+    active_families = serializers.IntegerField()
+    next_window = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Apartment
+        fields = ("id", "name", "locality", "city", "pin_code", "towers", "active_families", "next_window")
+
+    def get_next_window(self, apartment):
+        # Views prefetch the next bookable window as `upcoming_windows`.
+        if not apartment.upcoming_windows:
+            return None
+        window = apartment.upcoming_windows[0]
+        instant = serializers.DateTimeField()
+        return {"starts_at": instant.to_representation(window.starts_at), "ends_at": instant.to_representation(window.ends_at)}
+
+
+class JoinRequestInput(serializers.Serializer):
+    apartment_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    tower = serializers.CharField(max_length=60)
+    flat_number = serializers.CharField(max_length=20)
+    resident_name = serializers.CharField(max_length=120)
+    mobile_number = serializers.CharField(max_length=20)
+
+    def validate_mobile_number(self, value):
+        return indian_mobile(value)
+
+
+class JoinRequestData(serializers.ModelSerializer):
+    apartment_name = serializers.CharField(source="apartment.name", read_only=True)
+
+    class Meta:
+        model = JoinRequest
+        fields = ("id", "apartment_id", "apartment_name", "tower", "flat_number", "resident_name", "mobile_number",
+                  "status", "note", "created_at", "handled_at")
+
+
+class StaffJoinRequest(JoinRequestData):
+    username = serializers.CharField(source="user.username", read_only=True)
+
+    class Meta(JoinRequestData.Meta):
+        fields = (*JoinRequestData.Meta.fields, "username")
+
+
+class JoinDecision(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=["approve", "decline"])
+    note = serializers.CharField(max_length=500)
