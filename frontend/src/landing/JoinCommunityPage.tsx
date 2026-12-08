@@ -29,6 +29,7 @@ interface JoinRequest {
   id: number;
   apartment_name: string;
   tower: string;
+  floor?: string;
   flat_number: string;
   resident_name: string;
   status: "pending" | "approved" | "declined";
@@ -103,15 +104,25 @@ function chosenHub(): ApartmentChoice | null {
   }
 }
 
+/** The invitation code from a lobby QR poster link, if any. */
+function codeFromLink() {
+  return new URLSearchParams(window.location.search).get("code")?.trim() ?? "";
+}
+
 export default function JoinCommunityPage() {
   const [preferred] = useState(chosenHub);
+  const [codeApartment, setCodeApartment] = useState<DirectoryApartment>();
+  const [code, setCode] = useState(codeFromLink);
+  const [codeError, setCodeError] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
   const [identity, setIdentity] = useState<Identity | null>();
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [query, setQuery] = useState(preferred?.q ?? pilotCity);
   const { result, retry: retryDirectory } = useDirectory(query.trim());
   const apartments = result?.apartments;
   const [selectedId, setSelectedId] = useState(preferred?.hub);
-  const selected = apartments?.find(({ id }) => id === selectedId);
+  const selected = apartments?.find(({ id }) => id === selectedId)
+    ?? (codeApartment?.id === selectedId ? codeApartment : undefined);
   const [enteringDetails, setEnteringDetails] = useState(Boolean(preferred?.details));
   const [submitted, setSubmitted] = useState<JoinRequest>();
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -160,6 +171,40 @@ export default function JoinCommunityPage() {
     }
   }, [enteringDetails, result, step]);
 
+  const applyCode = useCallback(async (raw: string) => {
+    const cleaned = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (cleaned.length !== 8) {
+      setCodeError("Enter the 8-character code from your RWA or lobby poster.");
+      return;
+    }
+    setCodeBusy(true);
+    setCodeError("");
+    try {
+      const response = await fetch("/api/v1/communities/join-code/?" + new URLSearchParams({ code: cleaned }), { cache: "no-store" });
+      const body = await response.json().catch(() => ({})) as { apartment?: DirectoryApartment; detail?: string; code?: string[] };
+      if (response.ok && body.apartment) {
+        setCodeApartment(body.apartment);
+        setQuery(body.apartment.name);
+        setSelectedId(body.apartment.id);
+        setEnteringDetails(true);
+        focusNext.current = true;
+      } else if (response.status === 429) {
+        setCodeError("Too many code attempts. Try again in a little while.");
+      } else {
+        setCodeError(body.code?.[0] ?? body.detail ?? "That code doesn't match a participating apartment.");
+      }
+    } catch {
+      setCodeError("We could not check that code. Check your connection and try again.");
+    } finally {
+      setCodeBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const linked = codeFromLink();
+    if (linked) void applyCode(linked);
+  }, [applyCode]);
+
   function rememberSelection() {
     if (!selected) return;
     try {
@@ -200,7 +245,10 @@ export default function JoinCommunityPage() {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-CSRFToken": await csrfToken() },
-        body: JSON.stringify({ apartment_id: selected.id, ...values }),
+        body: JSON.stringify({
+          apartment_id: selected.id, ...values,
+          floor: String(data.get("floor") ?? "").trim(), residency: String(data.get("residency") ?? ""),
+        }),
       });
       const body = await response.json().catch(() => ({})) as Record<string, unknown>;
       if (response.ok) {
@@ -272,7 +320,7 @@ export default function JoinCommunityPage() {
                         <span className="join-request-state"><Icon name={request.status === "approved" ? "checkCircle" : request.status === "pending" ? "clock" : "shield"} size={16} />
                           {statusText[request.status]}</span>
                       </div>
-                      <p className="home-muted">{request.tower} · Flat {request.flat_number}</p>
+                      <p className="home-muted">{request.tower}{request.floor ? ` · Floor ${request.floor}` : ""} · Flat {request.flat_number}</p>
                       {request.status === "pending" && <p>Apartment Operations will review your flat details.</p>}
                       {request.status === "approved" && canOpenWorkspace && (
                         <a className="hiw-button hiw-button--small" href={workspacePath("resident")}>Open your resident workspace <Icon name="arrow" size={16} /></a>
@@ -340,6 +388,17 @@ export default function JoinCommunityPage() {
                     setEnteringDetails(true);
                     focusNext.current = true;
                   }}>Continue to flat details <Icon name="arrow" size={18} /></button>
+                  <form className="join-code" onSubmit={(event) => { event.preventDefault(); void applyCode(code); }} noValidate>
+                    <label htmlFor="join-code">Have an invitation code?</label>
+                    <p className="home-muted" id="join-code-hint">Your RWA shares an 8-character code, also printed under the QR poster in your lobby.</p>
+                    <div>
+                      <input id="join-code" value={code} maxLength={12} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+                        placeholder="e.g. HBQ7-K2MX" aria-describedby={codeError ? "join-code-error" : "join-code-hint"} aria-invalid={codeError ? true : undefined}
+                        onChange={(event) => setCode(event.currentTarget.value)} disabled={codeBusy} />
+                      <button type="submit" className="secondary join-control" disabled={codeBusy}>{codeBusy ? "Checking…" : "Use code"}</button>
+                    </div>
+                    {codeError && <span className="register-error" id="join-code-error" role="alert">{codeError}</span>}
+                  </form>
                   <p className="join-register">Apartment missing? <a href="/register-apartment">Register your apartment</a></p>
                 </div>
               </section>
@@ -353,6 +412,7 @@ export default function JoinCommunityPage() {
                   <div>
                     <h2 id="join-details-title" ref={heading} tabIndex={-1}>Enter your flat details</h2>
                     <p className="home-muted">{selected.name} · {place(selected)}</p>
+                    {codeApartment?.id === selected.id && <p className="join-code-badge"><Icon name="checkCircle" size={14} />Verified with invitation code</p>}
                   </div>
                   {failure && <p className="register-failure" role="alert">{failure}</p>}
                   {identity === undefined && !statusError && <p role="status">Checking your session…</p>}
@@ -381,6 +441,19 @@ export default function JoinCommunityPage() {
                             <input {...fieldProps("flat_number")} maxLength={20} placeholder="e.g. A-1204" />
                             {fieldError("flat_number")}
                           </div>
+                        </div>
+                        <div className="register-pair">
+                          <div className="register-field">
+                            <label htmlFor="join-floor">Floor (optional)</label>
+                            <input id="join-floor" name="floor" maxLength={20} inputMode="numeric" placeholder="e.g. 12" />
+                          </div>
+                          <fieldset className="register-field join-residency">
+                            <legend>Residency (optional)</legend>
+                            <div>
+                              <label><input type="radio" name="residency" value="owner" /> Owner</label>
+                              <label><input type="radio" name="residency" value="tenant" /> Tenant</label>
+                            </div>
+                          </fieldset>
                         </div>
                         <div className="register-field">
                           <label htmlFor="join-resident_name">Resident Full Name</label>

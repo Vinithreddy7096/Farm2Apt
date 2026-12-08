@@ -29,8 +29,9 @@ class StaffApartment(ApartmentSummary):
     towers = serializers.ListField(child=serializers.CharField(max_length=60), required=False, max_length=50)
 
     class Meta(ApartmentSummary.Meta):
-        fields = (*ApartmentSummary.Meta.fields, "pilot_approved", "launch_listed", "locality", "city", "pin_code", "towers")
-        read_only_fields = ("pilot_approved",)
+        fields = (*ApartmentSummary.Meta.fields, "pilot_approved", "launch_listed", "locality", "city", "pin_code", "towers",
+                  "join_code")
+        read_only_fields = ("pilot_approved", "join_code")
 
     def validate_towers(self, value):
         if len({tower.casefold() for tower in value}) != len(value):
@@ -40,7 +41,8 @@ class StaffApartment(ApartmentSummary):
 
 class ApartmentEdit(StaffApartment):
     class Meta(StaffApartment.Meta):
-        read_only_fields = ()
+        # Codes are only ever issued by the server, through the regenerate action.
+        read_only_fields = ("join_code",)
 
 
 class WindowInstant(serializers.DateTimeField):
@@ -177,7 +179,9 @@ class DirectoryApartment(serializers.ModelSerializer):
 class JoinRequestInput(serializers.Serializer):
     apartment_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     tower = serializers.CharField(max_length=60)
+    floor = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     flat_number = serializers.CharField(max_length=20)
+    residency = serializers.ChoiceField(choices=JoinRequest.Residency.choices, required=False, default="")
     resident_name = serializers.CharField(max_length=120)
     mobile_number = serializers.CharField(max_length=20)
 
@@ -190,8 +194,8 @@ class JoinRequestData(serializers.ModelSerializer):
 
     class Meta:
         model = JoinRequest
-        fields = ("id", "apartment_id", "apartment_name", "tower", "flat_number", "resident_name", "mobile_number",
-                  "status", "note", "created_at", "handled_at")
+        fields = ("id", "apartment_id", "apartment_name", "tower", "floor", "flat_number", "residency", "resident_name",
+                  "mobile_number", "status", "note", "created_at", "handled_at")
 
 
 class StaffJoinRequest(JoinRequestData):

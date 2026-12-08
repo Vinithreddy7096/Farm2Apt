@@ -69,3 +69,16 @@
   .join-grid:has(.join-aside) { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 1.5rem; }
   .join-progress li { padding-inline: .5rem; gap: .65rem; }
 }
+
+/* Invitation code and residency */
+.join-code { display: grid; gap: .35rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--f2a-border); }
+.join-code > label { font-weight: 600; }
+.join-code .home-muted { margin: 0; font-size: .85rem; }
+.join-code > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.join .join-code input { flex: 1 1 10rem; min-width: 0; height: 2.75rem; padding: 0 .9rem; border: 1px solid var(--f2a-border-strong); border-radius: var(--f2a-radius); background: #fff; font: inherit; font-size: 1rem; letter-spacing: .12em; text-transform: uppercase; }
+.join-code-badge { display: inline-flex; align-items: center; gap: .35rem; margin: .4rem 0 0; padding: .2rem .6rem; border-radius: var(--f2a-radius-pill); background: var(--f2a-success-tint); color: var(--f2a-success-ink); font-size: .78rem; font-weight: 600; }
+.join-residency { margin: 0; padding: 0; border: 0; min-width: 0; }
+.join-residency legend { padding: 0; margin-bottom: .4rem; font-size: .875rem; font-weight: 500; }
+.join-residency > div { display: flex; gap: .5rem; }
+.join-residency label { display: inline-flex; flex: 1; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0 .9rem; border: 1px solid var(--f2a-border-strong); border-radius: var(--f2a-radius); background: #fff; font-weight: 500; cursor: pointer; }
+.join-residency label:has(input:checked) { border-color: var(--f2a-primary); background: var(--f2a-surface-low); color: var(--f2a-primary-strong); }

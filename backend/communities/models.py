@@ -85,8 +85,15 @@ class JoinRequest(models.Model):
 
     user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="join_requests")
     apartment = models.ForeignKey("accounts.Apartment", on_delete=models.CASCADE, related_name="join_requests")
+    class Residency(models.TextChoices):
+        UNSTATED = "", "Not stated"
+        OWNER = "owner", "Owner"
+        TENANT = "tenant", "Tenant"
+
     tower = models.CharField(max_length=60)
+    floor = models.CharField(max_length=20, blank=True)
     flat_number = models.CharField(max_length=20)
+    residency = models.CharField(max_length=6, choices=Residency, blank=True, default=Residency.UNSTATED)
     resident_name = models.CharField(max_length=120)
     mobile_number = models.CharField(max_length=10)
     status = models.CharField(max_length=8, choices=Status, default=Status.PENDING)

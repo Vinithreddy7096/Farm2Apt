@@ -9,7 +9,9 @@ interface StaffJoinRequest {
   apartment_id: number;
   apartment_name: string;
   tower: string;
+  floor: string;
   flat_number: string;
+  residency: "" | "owner" | "tenant";
   resident_name: string;
   mobile_number: string;
   username: string;
@@ -89,7 +91,8 @@ export default function JoinRequestsPanel({ heading: Heading, onDecided }: { hea
               <span className={`intake-status intake-status--${tone[request.status]}`}>{label[request.status]}</span>
             </div>
             <dl className="registration-facts">
-              <div><dt>Flat</dt><dd>{request.tower}, {request.flat_number}</dd></div>
+              <div><dt>Flat</dt><dd>{request.tower}{request.floor && `, floor ${request.floor}`}, {request.flat_number}</dd></div>
+              {request.residency && <div><dt>Residency</dt><dd>{request.residency === "owner" ? "Owner" : "Tenant"}</dd></div>}
               <div><dt>Account</dt><dd>{request.username}</dd></div>
               <div><dt>Mobile</dt><dd><a href={`tel:+91${request.mobile_number}`}>+91 {request.mobile_number}</a></dd></div>
               <div><dt>Received</dt><dd>{received.format(new Date(request.created_at))}</dd></div>

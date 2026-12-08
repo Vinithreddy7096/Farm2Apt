@@ -10,6 +10,7 @@ export interface Community {
 export interface StaffCommunity extends Community {
   pilot_approved: boolean;
   launch_listed: boolean;
+  join_code: string;
   locality: string;
   city: string;
   pin_code: string;
