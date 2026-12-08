@@ -14,6 +14,8 @@ class Apartment(models.Model):
     city = models.CharField(max_length=60, blank=True)
     pin_code = models.CharField(max_length=6, blank=True)
     towers = models.JSONField(default=list, blank=True)
+    # Shown as "launching soon" on the public availability checker until pilot approval.
+    launch_listed = models.BooleanField(default=False)
 
 
 class ApartmentMembership(models.Model):

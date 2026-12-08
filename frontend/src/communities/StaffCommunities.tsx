@@ -68,7 +68,7 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
     const saved = await mutate(async () => {
       const item = await intakeRequest<StaffCommunity>(staffCommunities, { method: "POST", body: { name } });
       setCommunities((current) => [...(current ?? []), item].sort((a, b) => a.name.localeCompare(b.name)));
-      setSelected({ ...item, memberships: [], coordinators: [], windows: [] });
+      setSelected({ ...item, memberships: [], coordinators: [], windows: [], launch_waitlist: [] });
     }, "Apartment added.");
     if (saved && communityName.current) communityName.current.value = "";
   }

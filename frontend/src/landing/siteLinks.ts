@@ -21,7 +21,7 @@ export const siteFooter: Array<{ title: string; links: SiteLink[] }> = [
     links: [
       { href: "/how-it-works", label: "How It Works" },
       { href: "/about", label: "About Us" },
-      { href: "/#availability-checker", label: "Availability Checker" },
+      { href: "/check-availability", label: "Availability Checker" },
       { href: "/#pricing", label: "Pricing & Savings" },
     ],
   },

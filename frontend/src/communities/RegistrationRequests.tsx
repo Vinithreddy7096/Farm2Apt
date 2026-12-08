@@ -14,6 +14,7 @@ interface Registration {
   mobile_number: string;
   email: string;
   delivery_days: string[];
+  source: "register" | "availability";
   status: RegistrationStatus;
   note: string;
   handled_at: string | null;
@@ -97,11 +98,12 @@ export default function RegistrationRequests({ heading: Heading }: { heading: "h
             </div>
             <dl className="registration-facts">
               <div><dt>Location</dt><dd>{item.city} · {item.pin_code}</dd></div>
-              <div><dt>Flats</dt><dd>{item.total_flats}</dd></div>
+              <div><dt>Flats</dt><dd>{item.source === "availability" ? `About ${item.total_flats}+` : item.total_flats}</dd></div>
               <div><dt>Contact</dt><dd>{item.contact_name}</dd></div>
-              <div><dt>Mobile</dt><dd><a href={`tel:+91${item.mobile_number}`}>+91 {item.mobile_number}</a></dd></div>
-              <div><dt>Email</dt><dd><a href={`mailto:${item.email}`}>{item.email}</a></dd></div>
-              <div><dt>Delivery days</dt><dd>{item.delivery_days.map((day) => dayLabel[day] ?? day).join(", ")}</dd></div>
+              {item.mobile_number && <div><dt>Mobile</dt><dd><a href={`tel:+91${item.mobile_number}`}>+91 {item.mobile_number}</a></dd></div>}
+              {item.email && <div><dt>Email</dt><dd><a href={`mailto:${item.email}`}>{item.email}</a></dd></div>}
+              {item.delivery_days.length > 0 && <div><dt>Delivery days</dt><dd>{item.delivery_days.map((day) => dayLabel[day] ?? day).join(", ")}</dd></div>}
+              <div><dt>Source</dt><dd>{item.source === "availability" ? "Availability checker" : "Register page"}</dd></div>
               <div><dt>Received</dt><dd>{received.format(new Date(item.created_at))}</dd></div>
             </dl>
             {item.note && <p className="intake-review"><strong>Latest note</strong> {item.note}</p>}

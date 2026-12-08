@@ -29,7 +29,7 @@ class StaffApartment(ApartmentSummary):
     towers = serializers.ListField(child=serializers.CharField(max_length=60), required=False, max_length=50)
 
     class Meta(ApartmentSummary.Meta):
-        fields = (*ApartmentSummary.Meta.fields, "pilot_approved", "locality", "city", "pin_code", "towers")
+        fields = (*ApartmentSummary.Meta.fields, "pilot_approved", "launch_listed", "locality", "city", "pin_code", "towers")
         read_only_fields = ("pilot_approved",)
 
     def validate_towers(self, value):
@@ -103,9 +103,15 @@ class StaffApartmentDetail(StaffApartment):
     memberships = EnrollmentSummary(source="apartmentmembership_set", many=True)
     coordinators = EnrollmentSummary(source="coordinatorassignment_set", many=True)
     windows = StaffWindow(source="delivery_windows", many=True)
+    launch_waitlist = serializers.SerializerMethodField()
 
     class Meta(StaffApartment.Meta):
-        fields = (*StaffApartment.Meta.fields, "memberships", "coordinators", "windows")
+        fields = (*StaffApartment.Meta.fields, "memberships", "coordinators", "windows", "launch_waitlist")
+
+    def get_launch_waitlist(self, apartment):
+        instant = serializers.DateTimeField()
+        return [{"contact": entry.contact, "created_at": instant.to_representation(entry.created_at)}
+                for entry in apartment.launch_waitlist.all()]
 
 
 class CoordinatorApartment(ApartmentSummary):
@@ -143,7 +149,7 @@ class StaffRegistration(serializers.ModelSerializer):
     class Meta:
         model = ApartmentRegistration
         fields = ("id", "society_name", "city", "pin_code", "total_flats", "contact_name", "mobile_number",
-                  "email", "delivery_days", "status", "note", "handled_at", "created_at")
+                  "email", "delivery_days", "source", "status", "note", "handled_at", "created_at")
 
 
 class RegistrationFollowUp(serializers.Serializer):
@@ -198,3 +204,45 @@ class StaffJoinRequest(JoinRequestData):
 class JoinDecision(serializers.Serializer):
     decision = serializers.ChoiceField(choices=["approve", "decline"])
     note = serializers.CharField(max_length=500)
+
+
+FLAT_BANDS = {"50-150": 50, "150-300": 150, "300-600": 300, "600+": 600}
+
+
+def phone_or_email(value):
+    """Return a normalized ("mobile_number" | "email", value) pair."""
+    text = value.strip()
+    if "@" in text:
+        return "email", serializers.EmailField().run_validation(text.lower())
+    digits = "".join(character for character in text if character.isdigit())
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    return "mobile_number", indian_mobile(digits)
+
+
+class ServiceRequestInput(serializers.Serializer):
+    """The short "request service for your apartment" form on the availability checker."""
+
+    request_key = serializers.UUIDField()
+    society_name = serializers.CharField(max_length=160)
+    pin_code = serializers.RegexField(r"^[1-9][0-9]{5}$", error_messages={"invalid": "Enter a valid 6-digit PIN code."})
+    city = serializers.ChoiceField(choices=ApartmentRegistration.City.choices)
+    flats_band = serializers.ChoiceField(choices=list(FLAT_BANDS))
+    contact_name = serializers.CharField(max_length=120)
+    contact = serializers.CharField(max_length=254)
+
+    def validate_contact(self, value):
+        try:
+            return phone_or_email(value)
+        except serializers.ValidationError:
+            raise serializers.ValidationError("Enter a 10-digit Indian mobile number or an email address.") from None
+
+
+class WaitlistInput(serializers.Serializer):
+    contact = serializers.CharField(max_length=254)
+
+    def validate_contact(self, value):
+        try:
+            return phone_or_email(value)[1]
+        except serializers.ValidationError:
+            raise serializers.ValidationError("Enter a 10-digit Indian mobile number or an email address.") from None
