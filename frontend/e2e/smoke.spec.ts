@@ -41,6 +41,8 @@ test("farmer signs in to supplier shell", async ({ page }) => {
     scopes: { apartment_ids: [], supplier_ids: [expect.any(Number)] },
   });
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
+  await page.goto("/workspaces/farmer");
   await expect(page.getByRole("heading", { name: "Supplier workspace" })).toBeVisible();
 });
 

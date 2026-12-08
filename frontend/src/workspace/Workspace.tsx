@@ -8,6 +8,8 @@ import HandoffWorkspace from "../fulfillment/HandoffWorkspace";
 import FinanceReconciliation from "../payments/FinanceReconciliation";
 import ProcurementWorkspace from "../procurement/ProcurementWorkspace";
 import WarehouseWorkspace from "../warehouse/WarehouseWorkspace";
+import PilotDashboard from "../reporting/PilotDashboard";
+import Settlements from "../settlements/Settlements";
 import { Brand } from "./frames";
 import { workspaceFromPath, workspacePath } from "./routes";
 import "./phase5.css";
@@ -118,6 +120,8 @@ export default function Workspace({ identity, busy, onLogout, children }: Worksp
             return (
               <div key={role} hidden={role !== current}>
                 <Page heading="h1" />
+                {role === "finance" && <><Settlements finance /><PilotDashboard /></>}
+                {role === "farmer" && <Settlements />}
               </div>
             );
           })}

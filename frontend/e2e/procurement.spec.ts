@@ -69,6 +69,27 @@ for (const layout of ["mobile", "desktop"] as const) {
         await expect(page.getByRole("heading", { name: "Warehouse receipts" })).toHaveCount(0);
         expect((await page.request.get("/api/v1/staff/purchase-orders/")).status()).toBe(403);
       }
+
+      if (layout === "desktop") {
+        const financeContext = await browser.newContext({ ...contextOptions, baseURL });
+        try {
+          const finance = await financeContext.newPage();
+          await signIn(finance, "finance");
+          await finance.getByRole("button", { name: new RegExp("Import accepted receipts.*" + product) }).click();
+          const settlement = finance.getByRole("article").filter({ has: finance.getByRole("heading", { name: new RegExp(product) }) });
+          await expect(settlement).toContainText("180.00");
+          await settlement.getByRole("button", { name: "Approve settlement" }).click();
+          const payout = "SIM-" + randomUUID();
+          await settlement.getByLabel("External payout reference").fill(payout);
+          await settlement.getByRole("button", { name: "Record payout reference" }).click();
+          await expect(settlement.getByText("Payout reference " + payout)).toBeVisible();
+          await farmer.reload();
+          await expect(farmer.getByText("Payout reference " + payout)).toBeVisible();
+          expect((await resident.request.get("/api/v1/supplier/settlements/")).status()).toBe(403);
+        } finally {
+          await financeContext.close();
+        }
+      }
     } finally {
       await Promise.all(contexts.map((context) => context.close()));
     }

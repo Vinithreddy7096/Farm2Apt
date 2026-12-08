@@ -10,7 +10,7 @@ test("a desktop account switches between only its assigned workspaces", async ({
   const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 } });
   try {
     await mockIdentity(page);
-    await page.goto("/");
+    await page.goto("/?sign-in");
     await expect(page).toHaveURL(/\/workspaces\/driver$/);
     const nav = page.getByRole("navigation", { name: "Workspaces" });
     await expect(nav.getByRole("link")).toHaveCount(2);
@@ -32,7 +32,7 @@ test("a desktop account switches between only its assigned workspaces", async ({
 test("a narrow screen can switch workspaces without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await mockIdentity(page);
-  await page.goto("/");
+  await page.goto("/?sign-in");
   await page.getByRole("combobox", { name: "Workspace" }).selectOption("finance");
   await expect(page).toHaveURL(/\/workspaces\/finance$/);
   await expect(page.getByRole("heading", { name: "Finance and analytics", level: 1 })).toBeVisible();

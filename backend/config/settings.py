@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     "payments",
     "notifications",
     "fulfillment",
+    "settlements",
+    "reporting",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [
