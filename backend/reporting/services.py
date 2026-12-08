@@ -22,6 +22,7 @@ def rate(numerator, denominator, definition):
 def describe(cycle):
     return {
         "id": cycle.pk, "label": cycle.label, "kind": cycle.kind, "campaign_id": cycle.campaign_id,
+        "apartment": {"id": cycle.campaign.apartment_id, "name": cycle.campaign.apartment.name},
         "period": {
             "starts_at": cycle.campaign.window.starts_at, "ends_at": cycle.campaign.window.ends_at,
             "cutoff_at": cycle.campaign.cutoff_at,
@@ -74,7 +75,7 @@ def report(cycle):
         discarded[(receipt.order.product, receipt.order.unit)] += -(
             movement.held_delta if movement.action == "quarantine_reject" else movement.on_hand_delta
         )
-    returns = StockReturn.objects.filter(order_line__order__in=orders, lot__receipt_id__in=receipt_ids).exclude(
+    returns = StockReturn.objects.filter(lot__receipt_id__in=receipt_ids).exclude(
         state=StockReturn.State.AWAITING,
     ).select_related("lot__receipt__order")
     for returned in returns:
@@ -85,9 +86,9 @@ def report(cycle):
     captured = payments.filter(status=PaymentAttempt.Status.CAPTURED)
     refunds = Refund.objects.filter(payment__in=payments)
     succeeded = refunds.filter(status=Refund.Status.SUCCEEDED)
-    net_revenue = captured.aggregate(total=Sum("amount_paise", default=0))["total"] - succeeded.aggregate(
-        total=Sum("amount_paise", default=0),
-    )["total"]
+    captured_paise = captured.aggregate(total=Sum("amount_paise", default=0))["total"]
+    refunded_paise = succeeded.aggregate(total=Sum("amount_paise", default=0))["total"]
+    net_revenue = captured_paise - refunded_paise
     acceptance = Movement.objects.filter(
         lot__receipt_id__in=receipt_ids, action__in=("receipt", "quarantine_release"), on_hand_delta__gt=0,
     ).select_related("lot__receipt__order")
@@ -119,9 +120,16 @@ def report(cycle):
         )
     capture_exceptions = payments.filter(capture_issues).count()
     missing_receipts = sorted(used_receipt_ids - receipt_ids)
+    shared_receipts = list(OrderLine.objects.filter(
+        reservation__lot__receipt_id__in=receipt_ids,
+        fulfillment_line__packed_quantity__gt=0,
+        order__fulfillment__state__in=(Fulfillment.State.DISPATCHED, Fulfillment.State.DELIVERED, Fulfillment.State.FAILED),
+    ).exclude(order__campaign_id=cycle.campaign_id).order_by("reservation__lot__receipt_id").values_list(
+        "reservation__lot__receipt_id", flat=True,
+    ).distinct())
     costs = {
         "procurement": expected + adjustments if (
-            receipt_ids and not missing_receipts and complete_ids == settlement_ids
+            receipt_ids and not missing_receipts and not shared_receipts and complete_ids == settlement_ids
         ) else None,
         "packing": cycle.packing_paise, "payment": cycle.payment_paise, "delivery": cycle.delivery_paise,
     }
@@ -129,7 +137,7 @@ def report(cycle):
     known_total = net_revenue - sum(value for value in costs.values() if value is not None)
     per_order = int((Decimal(known_total) / completed_count).quantize(
         Decimal("1"), rounding=ROUND_HALF_UP,
-    )) if completed_count else None
+    )) if completed_count and not missing else None
     return {
         **describe(cycle), "orders": order_count, "completed_handoffs": completed_count,
         "failed_handoffs": handoffs.filter(state=Fulfillment.State.FAILED).count(),
@@ -144,12 +152,14 @@ def report(cycle):
                     for key, quantity in sorted(received.items())],
         "cancellations": rate(orders.filter(status=Order.Status.CANCELLED).count(), order_count,
                               "Cancelled orders / placed orders"),
-        "contribution": {"net_revenue_paise": net_revenue, "costs_paise": costs, "missing": missing,
+        "contribution": {"captured_paise": captured_paise, "successful_refunds_paise": refunded_paise,
+                         "net_revenue_paise": net_revenue, "costs_paise": costs, "missing": missing,
                          "provisional": bool(missing or pending_refunds or capture_exceptions or booked != expected),
                          "per_completed_order_paise": per_order, "completed_orders": completed_count},
         "reconciliation": {"expected_paise": expected, "booked_paise": booked, "adjustments_paise": adjustments,
                            "variance_paise": booked - expected, "unpaid_paise": unpaid + expected - booked,
                            "unmatched_captures": capture_exceptions, "unmatched_refunds": pending_refunds,
                            "unlinked_receipt_ids": missing_receipts,
+                           "shared_receipt_ids": shared_receipts,
                            "shared_settlements": len(settlement_ids - complete_ids)},
     }

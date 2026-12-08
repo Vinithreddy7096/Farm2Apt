@@ -53,3 +53,19 @@ The local missed-minimum cycle refunded the resident's **18,500 paise**. Finance
 | Live sample and threshold approval, named sign-offs, alert routes and next review date | Product, Engineering, Operations and Finance |
 
 Phase 8 can use this revision and the recovery, incident and staging runbooks for engineering follow-up. Live buying stays on Hold until the required evidence and sign-offs are recorded. [Staging runbook](runbooks/staging.md)
+
+## Hosted release preflight · December 8, 2026
+
+The candidate is `72793d2da33fe38614068819ce3f5f775bb7244c`. It descends from `35c5869` and includes `scripts/phase5_rehearsal.py` from `34991be`. The branch `phase-7/production-hardening` exists locally. The remote branch was absent at preflight.
+
+| Hosted check | Verified result or blocker |
+| --- | --- |
+| Vercel and Render boundary | The existing `farm2apt.vercel.app` alias is assigned to the Vercel Production deployment at `197de065ee27383f44af3b9df17345e61082bda6`. Its current repository rewrites forward API calls to `farm2apt-backend.onrender.com`. That Render service follows `main` with automatic deploys. Another Render web service, `farm2apt-api`, also follows `main`; its isolation from the existing app was not established. Use a separate staging frontend and backend with staging-only API routing before enabling the sandbox. |
+| Worker and broker | Render listed no Farm2Apartment worker and no existing Key Value instance. One Starter worker and the proposed free staging broker and web service await provisioning approval. Create only one scheduler. |
+| Staging database | Supabase project `farm2apt-staging` (`bgrzzkffpxeegrpqogcj`) runs PostgreSQL 17.12. Its Django ledger contains 38 entries. The Phase 6 and 7 application migrations are pending: `reporting.0001_initial`, `settlements.0001_initial`, and `operations.0001_initial`. |
+| Runtime privileges | The existing runtime role cannot create in `farm2apt`, assume the migration role, or update, delete or truncate the checked inventory and fulfillment audit tables. It only has table-level INSERT on `accounts_user` and `django_session` and lacks many Phase 2–5 reads. Rehearsal needs a verified staging-only runtime role with workflow-specific grants and sequence use. Full runtime command verification is pending. |
+| Data API | Neither `anon` nor `authenticated` has schema USAGE on `farm2apt`. A publishable-key request to the staging REST root returned HTTP 401 and required a secret API key. Confirm the actual Data API toggle in the staging project dashboard. |
+| Rehearsal and reconciliation | Pending isolated app deployment, release credentials and grants, one healthy worker, and synthetic specimens. No hosted cutoffs, refunds, stock changes, settlements or deliveries were exercised in preflight. |
+| Backup and restore, peak load, deployment rollback | Each is a separate hosted check and remains open. The existing local drills do not close them. |
+
+The staging owner must approve the exact branch push, confirm the isolated hosting targets and spending limit, and make the staging release and runtime credentials available through the secret store. The release operator must confirm the Data API setting and pin both staging services before the rehearsal. FTA-28 and Production V1 remain **Hold**.
