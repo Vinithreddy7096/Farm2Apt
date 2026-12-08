@@ -1,13 +1,9 @@
 import type { ReactNode } from "react";
+import Logo from "../brand/Logo";
 import "./workspace.css";
 
 export function Brand() {
-  return (
-    <a href="/" className="workspace-brand">
-      <img src="/icon.svg" alt="" width="38" height="38" />
-      Farm2Apartment
-    </a>
-  );
+  return <Logo className="workspace-brand" />;
 }
 
 export function SignInFrame({ children }: { children: ReactNode }) {

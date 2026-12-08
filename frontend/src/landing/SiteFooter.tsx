@@ -1,4 +1,4 @@
-import { Icon } from "./icons";
+import Logo from "../brand/Logo";
 import { isCurrent, siteFooter } from "./siteLinks";
 
 /** Public site footer, identical on every public page. */
@@ -8,10 +8,7 @@ export default function SiteFooter() {
       <div className="hiw-container">
         <div className="hiw-footer-grid site-footer-grid">
           <div>
-            <a className="hiw-brand" href="/">
-              <span className="home-brand-mark"><Icon name="leaf" size={16} /></span>
-              Farm2Apartment
-            </a>
+            <Logo />
             <p>Transparent, managed agricultural supply chain connecting local Indian farms directly to urban apartment communities.</p>
           </div>
           {siteFooter.map((group) => (

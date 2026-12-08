@@ -1,19 +1,20 @@
 /* How it works page, from the Farm2Apartment Stitch design system. */
 .hiw {
-  --hiw-primary: #166534;
-  --hiw-primary-strong: #004c22;
-  --hiw-fixed: #a6f4b5;
-  --hiw-on-fixed: #00210b;
-  --hiw-surface: #effdf0;
-  --hiw-surface-low: #e9f7ea;
-  --hiw-card: #ffffff;
-  --hiw-ink: #121e16;
-  --hiw-muted: #404940;
-  --hiw-line: #d3dcd2;
-  --hiw-accent: #006e2f;
+  /* Public-page aliases for the app-wide tokens in src/brand/tokens.css. */
+  --hiw-primary: var(--f2a-primary);
+  --hiw-primary-strong: var(--f2a-primary-strong);
+  --hiw-fixed: var(--f2a-fixed);
+  --hiw-on-fixed: var(--f2a-on-fixed);
+  --hiw-surface: var(--f2a-canvas);
+  --hiw-surface-low: var(--f2a-surface-low);
+  --hiw-card: var(--f2a-card);
+  --hiw-ink: var(--f2a-ink);
+  --hiw-muted: var(--f2a-muted);
+  --hiw-line: var(--f2a-border);
+  --hiw-accent: var(--f2a-primary);
   --hiw-on-dark: #93e0a2;
-  --hiw-head: "Manrope", system-ui, sans-serif;
-  --hiw-body: "Inter", system-ui, sans-serif;
+  --hiw-head: var(--f2a-font-head);
+  --hiw-body: var(--f2a-font-body);
   background: var(--hiw-surface);
   color: var(--hiw-ink);
   font-family: var(--hiw-body);
@@ -29,7 +30,6 @@
 /* Header */
 .hiw-header { display: block; padding: 0; min-height: auto; color: inherit; position: sticky; top: 0; z-index: 5; background: var(--hiw-card); border-bottom: 1px solid var(--hiw-line); box-shadow: 0 1px 2px rgb(18 30 22 / .05); }
 .hiw-header-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
-.hiw-brand { display: inline-flex; align-items: center; gap: .55rem; font-family: var(--hiw-head); font-weight: 800; font-size: 1.15rem; letter-spacing: -.02em; color: var(--hiw-primary-strong) !important; }
 .hiw-nav { display: none; gap: 2rem; }
 .hiw-nav a { display: inline-flex; align-items: center; min-height: 4rem; color: var(--hiw-muted); font-size: .875rem; font-weight: 500; border-bottom: 2px solid transparent; }
 .hiw-nav a:hover { color: var(--hiw-primary); text-decoration: none; }

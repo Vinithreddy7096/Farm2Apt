@@ -27,22 +27,22 @@
 @media (min-width: 40rem) { .register-pair { grid-template-columns: 1fr 1fr; } }
 .register-field { display: grid; gap: .4rem; align-content: start; min-width: 0; }
 .register-field > label, .register-days legend { display: block; font-size: .875rem; font-weight: 500; color: var(--hiw-ink); }
-.register-required { color: #ba1a1a; }
+.register-required { color: var(--f2a-error); }
 .register-form input, .register-form select {
   width: 100%; min-width: 0; height: 2.75rem; padding: 0 .9rem;
-  border: 1px solid #bfc9bd; border-radius: .5rem; background: #fff;
+  border: 1px solid var(--f2a-outline); border-radius: .5rem; background: #fff;
   color: var(--hiw-ink); font: inherit; font-size: .875rem;
 }
 .register-form select { appearance: none; padding-right: 2.25rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23404940' stroke-width='1.6' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right .9rem center; }
 .register-form input::placeholder { color: var(--hiw-muted); opacity: .75; }
 .register-form input:focus, .register-form select:focus { outline: 2px solid rgb(74 225 118 / .4); border-color: var(--hiw-primary-strong); }
-.register-form [aria-invalid="true"] { border-color: #ba1a1a; }
-.register-phone { display: flex; height: 2.75rem; overflow: hidden; border: 1px solid #bfc9bd; border-radius: .5rem; background: #fff; }
+.register-form [aria-invalid="true"] { border-color: var(--f2a-error); }
+.register-phone { display: flex; height: 2.75rem; overflow: hidden; border: 1px solid var(--f2a-outline); border-radius: .5rem; background: #fff; }
 .register-phone:focus-within { outline: 2px solid rgb(74 225 118 / .4); border-color: var(--hiw-primary-strong); }
-.register-phone > span { display: inline-flex; align-items: center; padding: 0 .75rem; background: var(--hiw-surface-low); border-right: 1px solid #bfc9bd; color: var(--hiw-muted); font-size: .875rem; font-weight: 500; }
+.register-phone > span { display: inline-flex; align-items: center; padding: 0 .75rem; background: var(--hiw-surface-low); border-right: 1px solid var(--f2a-outline); color: var(--hiw-muted); font-size: .875rem; font-weight: 500; }
 .register-form .register-phone input { height: 100%; border: 0; border-radius: 0; outline: none; }
-.register-phone:has([aria-invalid="true"]) { border-color: #ba1a1a; }
-.register-error { color: #ba1a1a; font-size: .8rem; }
+.register-phone:has([aria-invalid="true"]) { border-color: var(--f2a-error); }
+.register-error { color: var(--f2a-error); font-size: .8rem; }
 
 /* Delivery days */
 .register-days { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -51,12 +51,12 @@
 .register-day-list { display: flex; flex-wrap: wrap; gap: .5rem; }
 .register-day { position: relative; cursor: pointer; }
 .register-day input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-.register-day span { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .5rem 1rem; border-radius: 2rem; border: 1px solid #bfc9bd; background: #fff; color: var(--hiw-muted); font-size: .875rem; font-weight: 500; user-select: none; transition: background-color .15s, color .15s; }
+.register-day span { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .5rem 1rem; border-radius: 2rem; border: 1px solid var(--f2a-outline); background: #fff; color: var(--hiw-muted); font-size: .875rem; font-weight: 500; user-select: none; transition: background-color .15s, color .15s; }
 .register-day input:checked + span { background: var(--hiw-primary); border-color: var(--hiw-primary); color: #fff; }
-.register-day input:focus-visible + span { outline: 3px solid #d18d1a; outline-offset: 2px; }
+.register-day input:focus-visible + span { outline: 3px solid var(--f2a-secondary); outline-offset: 2px; }
 
 /* Submit, errors, and success */
-.register-failure { padding: .65rem .85rem; border-radius: .5rem; background: #ffdad6; color: #93000a; font-size: .875rem; }
+.register-failure { padding: .65rem .85rem; border-radius: .5rem; background: var(--f2a-error-tint); color: var(--f2a-error-ink); font-size: .875rem; }
 .register .register-submit { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.25rem; margin-top: .5rem; border: 0; border-radius: .5rem; background: var(--hiw-primary); color: #fff; font-size: .9rem; font-weight: 600; transition: background-color .15s; }
 .register .register-submit:hover:not(:disabled) { background: var(--hiw-primary-strong); }
 .register-form fieldset:disabled .register-submit { opacity: .7; cursor: progress; }
