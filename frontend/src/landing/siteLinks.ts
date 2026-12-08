@@ -1,4 +1,15 @@
-import { workspacePath } from "../workspace/routes";
+export const publicRoutes = {
+  farmer: "/farmer-partner",
+  availability: "/check-availability",
+  pricing: "/pricing",
+  faq: "/faq",
+  contact: "/contact",
+  privacy: "/privacy-policy",
+  terms: "/terms-and-conditions",
+  refunds: "/refund-and-cancellation-policy",
+};
+
+export const supportEmail = "support@farm2apartment.in";
 
 export interface SiteLink {
   href: string;
@@ -9,9 +20,9 @@ export interface SiteLink {
 export const siteNav: SiteLink[] = [
   { href: "/how-it-works", label: "How It Works" },
   { href: "/register-apartment", label: "For Apartments" },
-  { href: "/#for-farmers", label: "For Farmers" },
-  { href: "/#pricing", label: "Pricing" },
-  { href: "#contact", label: "Contact" },
+  { href: publicRoutes.farmer, label: "For Farmers" },
+  { href: publicRoutes.pricing, label: "Pricing" },
+  { href: publicRoutes.contact, label: "Contact" },
 ];
 
 /** Footer columns, identical on every public page. */
@@ -21,8 +32,8 @@ export const siteFooter: Array<{ title: string; links: SiteLink[] }> = [
     links: [
       { href: "/how-it-works", label: "How It Works" },
       { href: "/about", label: "About Us" },
-      { href: "/check-availability", label: "Availability Checker" },
-      { href: "/#pricing", label: "Pricing & Savings" },
+      { href: publicRoutes.availability, label: "Availability Checker" },
+      { href: publicRoutes.pricing, label: "Pricing & Savings" },
     ],
   },
   {
@@ -30,17 +41,17 @@ export const siteFooter: Array<{ title: string; links: SiteLink[] }> = [
     links: [
       { href: "/register-apartment", label: "Register Apartment" },
       { href: "/join-community", label: "Join Community" },
-      { href: workspacePath("farmer"), label: "Become a Farmer Partner" },
-      { href: "/#faqs", label: "FAQs" },
+      { href: publicRoutes.farmer, label: "Become a Farmer Partner" },
+      { href: publicRoutes.faq, label: "FAQs" },
     ],
   },
   {
     title: "Support & Legal",
     links: [
-      { href: "#contact", label: "Contact & Support" },
-      { href: "#privacy", label: "Privacy Policy" },
-      { href: "#terms", label: "Terms & Conditions" },
-      { href: "#refund", label: "Refund & Cancellation Policy" },
+      { href: publicRoutes.contact, label: "Contact & Support" },
+      { href: publicRoutes.privacy, label: "Privacy Policy" },
+      { href: publicRoutes.terms, label: "Terms & Conditions" },
+      { href: publicRoutes.refunds, label: "Refund & Cancellation Policy" },
     ],
   },
 ];

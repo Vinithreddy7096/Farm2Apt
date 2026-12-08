@@ -20,12 +20,12 @@ def hubs():
     from communities.models import DeliveryWindow
 
     lakeside = Apartment.objects.create(
-        name="Prestige Shantiniketan", pilot_approved=True, locality="Whitefield", city="Bengaluru",
-        pin_code="560048", towers=["Tower A (Lilac)", "Tower B (Orchid)"],
+        name="Gachibowli Residency", pilot_approved=True, locality="Gachibowli", city="Hyderabad",
+        pin_code="500032", towers=["Tower A (Lilac)", "Tower B (Orchid)"],
     )
     Apartment.objects.create(name="Brigade Metropolis", pilot_approved=True, locality="Mahadevapura",
-                             city="Bengaluru", pin_code="560048")
-    Apartment.objects.create(name="Unapproved Towers", pilot_approved=False, city="Bengaluru", pin_code="560048")
+                             city="Hyderabad", pin_code="500032")
+    Apartment.objects.create(name="Unapproved Towers", pilot_approved=False, city="Hyderabad", pin_code="500032")
     for name in ("member-one", "member-two"):
         ApartmentMembership.objects.create(apartment=lakeside, user=User.objects.create_user(name))
     ApartmentMembership.objects.create(apartment=lakeside, user=User.objects.create_user("former"), active=False)
@@ -48,17 +48,17 @@ def join(apartment, **overrides):
 
 
 def test_public_directory_lists_only_approved_hubs_with_real_counts(hubs):
-    listed = APIClient().get(DIRECTORY, {"q": "560048"})
+    listed = APIClient().get(DIRECTORY, {"q": "500032"})
     assert listed.status_code == 200
     names = [entry["name"] for entry in listed.json()["apartments"]]
-    assert names == ["Brigade Metropolis", "Prestige Shantiniketan"]
+    assert names == ["Brigade Metropolis", "Gachibowli Residency"]
     lakeside = next(entry for entry in listed.json()["apartments"] if entry["id"] == hubs.pk)
     assert lakeside["active_families"] == 2
     assert lakeside["towers"] == ["Tower A (Lilac)", "Tower B (Orchid)"]
-    assert (lakeside["locality"], lakeside["city"], lakeside["pin_code"]) == ("Whitefield", "Bengaluru", "560048")
+    assert (lakeside["locality"], lakeside["city"], lakeside["pin_code"]) == ("Gachibowli", "Hyderabad", "500032")
     assert lakeside["next_window"]["starts_at"] and lakeside["next_window"]["ends_at"]
     assert set(lakeside) == {"id", "name", "locality", "city", "pin_code", "towers", "active_families", "next_window"}
-    assert [entry["name"] for entry in APIClient().get(DIRECTORY, {"q": "whitefield"}).json()["apartments"]] == ["Prestige Shantiniketan"]
+    assert [entry["name"] for entry in APIClient().get(DIRECTORY, {"q": "gachibowli"}).json()["apartments"]] == ["Gachibowli Residency"]
     assert APIClient().get(DIRECTORY, {"q": "Unapproved"}).json()["apartments"] == []
 
 
@@ -70,7 +70,7 @@ def test_join_request_requires_sign_in_and_is_idempotent(hubs):
     created = resident.post(REQUESTS, join(hubs), format="json")
     assert created.status_code == 201, created.data
     assert created.json()["status"] == "pending"
-    assert created.json()["apartment_name"] == "Prestige Shantiniketan"
+    assert created.json()["apartment_name"] == "Gachibowli Residency"
     again = resident.post(REQUESTS, join(hubs, flat_number="A-1205"), format="json")
     assert again.status_code == 200
     assert again.json()["id"] == created.json()["id"]
@@ -153,12 +153,12 @@ def test_declined_request_does_not_enroll_and_reactivates_former_member_on_appro
 def test_operations_edits_hub_location_and_towers(hubs):
     staff = actor(operator())
     response = staff.patch(f"/api/v1/staff/communities/{hubs.pk}/", {
-        "locality": "Whitefield Main Road", "pin_code": "560066", "towers": ["Tower A", "Tower B", "Tower B"],
+        "locality": "Gachibowli Main Road", "pin_code": "500032", "towers": ["Tower A", "Tower B", "Tower B"],
     }, format="json")
     assert response.status_code == 400
     response = staff.patch(f"/api/v1/staff/communities/{hubs.pk}/", {
-        "locality": "Whitefield Main Road", "pin_code": "560066", "towers": ["Tower A", "Tower B"],
+        "locality": "Gachibowli Main Road", "pin_code": "500032", "towers": ["Tower A", "Tower B"],
     }, format="json")
     assert response.status_code == 200, response.data
-    assert (response.json()["pin_code"], response.json()["towers"]) == ("560066", ["Tower A", "Tower B"])
+    assert (response.json()["pin_code"], response.json()["towers"]) == ("500032", ["Tower A", "Tower B"])
     assert staff.patch(f"/api/v1/staff/communities/{hubs.pk}/", {"pin_code": "12"}, format="json").status_code == 400

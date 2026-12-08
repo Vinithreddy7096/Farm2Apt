@@ -5,6 +5,7 @@ import { howItWorksPath } from "./HowItWorksPage";
 import { Icon, type IconName } from "./icons";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
+import { examplePin, pilotCity, pilotLocation } from "./location";
 import "./landing.css";
 import "./howItWorks.css";
 import "./home.css";
@@ -26,7 +27,6 @@ const stats = [
   { value: "24h", label: "Farm-to-Gate" },
 ];
 
-const cities = ["Bengaluru", "Mumbai", "Pune", "Hyderabad", "Delhi NCR", "Chennai", "Other"];
 const days = [
   { value: "mon", label: "Mon" }, { value: "tue", label: "Tue" }, { value: "wed", label: "Wed" },
   { value: "thu", label: "Thu" }, { value: "fri", label: "Fri" }, { value: "sat", label: "Sat" }, { value: "sun", label: "Sun" },
@@ -151,21 +151,20 @@ function RegistrationForm() {
       <fieldset disabled={busy}>
         <div className="register-field">
           {label("society_name", "Apartment / Society Name")}
-          <input {...fieldProps("society_name")} required maxLength={160} placeholder="e.g., Prestige Lakeside Habitat" />
+          <input {...fieldProps("society_name")} required maxLength={160} placeholder="e.g., Gachibowli Residency" />
           {error("society_name")}
         </div>
         <div className="register-pair">
           <div className="register-field">
             {label("city", "City")}
-            <select {...fieldProps("city")} required defaultValue="">
-              <option value="" disabled>Select city</option>
-              {cities.map((city) => <option key={city} value={city}>{city}</option>)}
+            <select {...fieldProps("city")} required defaultValue={pilotCity}>
+              <option value={pilotCity}>{pilotLocation}</option>
             </select>
             {error("city")}
           </div>
           <div className="register-field">
             {label("pin_code", "PIN Code")}
-            <input {...fieldProps("pin_code")} required inputMode="numeric" maxLength={6} autoComplete="postal-code" placeholder="e.g., 560066" />
+            <input {...fieldProps("pin_code")} required inputMode="numeric" maxLength={6} autoComplete="postal-code" placeholder={`e.g., ${examplePin}`} />
             {error("pin_code")}
           </div>
         </div>

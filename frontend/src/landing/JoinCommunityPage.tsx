@@ -5,6 +5,7 @@ import { howItWorksPath } from "./HowItWorksPage";
 import { Icon } from "./icons";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
+import { examplePin, pilotCity, pilotLocation } from "./location";
 import "./landing.css";
 import "./howItWorks.css";
 import "./home.css";
@@ -96,7 +97,7 @@ export default function JoinCommunityPage() {
   const [preferred] = useState(chosenHub);
   const [identity, setIdentity] = useState<Identity | null>();
   const [requests, setRequests] = useState<JoinRequest[]>([]);
-  const [query, setQuery] = useState(preferred?.q ?? "");
+  const [query, setQuery] = useState(preferred?.q ?? pilotCity);
   const { apartments, error: directoryError } = useDirectory(query);
   const [selected, setSelected] = useState<DirectoryApartment>();
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -208,13 +209,13 @@ export default function JoinCommunityPage() {
                 <div className="join-step">
                   <div className="join-step-head">
                     <h2><span className="join-step-number">1</span>Find Your Registered Apartment</h2>
-                    <span className="join-chip">Bengaluru &amp; NCR</span>
+                    <span className="join-chip">{pilotLocation}</span>
                   </div>
                   <label className="join-search">
                     <span className="sr-only">Search apartments</span>
                     <Icon name="search" size={20} />
                     <input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)}
-                      placeholder="Search by apartment name or PIN code (e.g., Prestige Shantiniketan, 560048)" />
+                      placeholder={`Search by apartment name or PIN code (e.g., ${examplePin})`} />
                   </label>
                   {directoryError && <p className="register-error" role="alert">{directoryError}</p>}
                   {apartments?.length === 0 && (

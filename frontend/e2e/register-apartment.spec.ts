@@ -16,8 +16,8 @@ test("a society registers and Apartment Operations records the follow-up", async
     await expect(visitor.getByText("Enter your apartment or society name.")).toBeVisible();
 
     await visitor.getByLabel("Apartment / Society Name").fill(society);
-    await visitor.getByLabel("City").selectOption("Bengaluru");
-    await visitor.getByLabel("PIN Code").fill("560066");
+    await visitor.getByLabel("City").selectOption("Hyderabad");
+    await visitor.getByLabel("PIN Code").fill("500032");
     await visitor.getByLabel("Total Flats").fill("350");
     await visitor.getByLabel("RWA Contact Name").fill("Rajesh Kulkarni");
     await visitor.getByLabel("Indian Mobile Number").fill("98765 43210");

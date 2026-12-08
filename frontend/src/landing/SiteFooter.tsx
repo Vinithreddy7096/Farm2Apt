@@ -1,5 +1,6 @@
 import Logo from "../brand/Logo";
-import { isCurrent, siteFooter } from "./siteLinks";
+import { isCurrent, siteFooter, supportEmail } from "./siteLinks";
+import { pilotLocation } from "./location";
 
 /** Public site footer, identical on every public page. */
 export default function SiteFooter() {
@@ -9,7 +10,7 @@ export default function SiteFooter() {
         <div className="hiw-footer-grid site-footer-grid">
           <div>
             <Logo />
-            <p>Transparent, managed agricultural supply chain connecting local Indian farms directly to urban apartment communities.</p>
+            <p>Connecting local farms to apartment communities in {pilotLocation}.</p>
           </div>
           {siteFooter.map((group) => (
             <nav aria-label={group.title} key={group.title}>
@@ -20,7 +21,7 @@ export default function SiteFooter() {
             </nav>
           ))}
         </div>
-        <p className="hiw-copyright">© 2025 Farm2Apartment. All rights reserved. | Support: +91 80 4568 9000 | support@farm2apartment.in</p>
+        <p className="hiw-copyright">© 2025 Farm2Apartment. All rights reserved. | Support: <a href={"mailto:" + supportEmail}>{supportEmail}</a></p>
       </div>
     </footer>
   );
