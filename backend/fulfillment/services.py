@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
@@ -26,6 +26,14 @@ class FulfillmentConflict(APIException):
 
 def available_drivers():
     return get_user_model().objects.filter(is_staff=True, is_active=True, groups__name="driver").order_by("username")
+
+
+def eligible_for_warehouse(orders):
+    return orders.filter(
+        qualified_at__isnull=False, status=Order.Status.STAGED, campaign__state=Campaign.State.QUALIFIED,
+        payment__status=PaymentAttempt.Status.CAPTURED, payment__eligible_for_qualification=True,
+        payment__amount_paise=F("total_paise"),
+    )
 
 
 def _qualified_order(order_id):

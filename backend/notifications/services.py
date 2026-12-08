@@ -73,6 +73,6 @@ def sweep_notifications(batch=100):
     for pk in due:
         try:
             processed += _process_notification(pk)
-        except Exception:
-            logger.exception("Notification %s delivery step failed", pk)
+        except Exception as exc:
+            logger.error("Notification %s delivery step failed (%s)", pk, type(exc).__name__)
     return processed

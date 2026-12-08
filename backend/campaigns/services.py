@@ -118,8 +118,8 @@ def sweep_campaigns(batch=100):
         # One failing campaign must not hold back every later cutoff.
         try:
             decide_campaign(campaign_id)
-        except Exception:
-            logger.exception("Campaign %s cutoff failed", campaign_id)
+        except Exception as exc:
+            logger.error("Campaign %s cutoff failed (%s)", campaign_id, type(exc).__name__)
         else:
             decided += 1
     return decided

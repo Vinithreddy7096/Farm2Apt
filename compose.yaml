@@ -19,6 +19,9 @@ services:
     command: python manage.py runserver 0.0.0.0:8000
     environment: &django-local-env
       APP_ENV: development
+      CHECKOUT_PAUSED: ${CHECKOUT_PAUSED:-0}
+      WORKER_STALE_SECONDS: ${WORKER_STALE_SECONDS:-60}
+      OPERATIONS_BACKLOG_SECONDS: ${OPERATIONS_BACKLOG_SECONDS:-300}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
       SEED_PASSWORD: ${SEED_PASSWORD:-}
       AUTH0_DOMAIN: ${VITE_AUTH0_DOMAIN:-}

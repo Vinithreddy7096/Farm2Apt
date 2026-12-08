@@ -9,6 +9,11 @@ if ENVIRONMENT not in {"development", "test", "staging", "production"}:
 LOCAL = ENVIRONMENT in {"development", "test"}
 DEBUG = ENVIRONMENT == "development"
 STAGED_CHECKOUT_ENABLED = LOCAL or (ENVIRONMENT == "staging" and os.getenv("STAGED_CHECKOUT_ENABLED") == "1")
+CHECKOUT_PAUSED = os.getenv("CHECKOUT_PAUSED") == "1"
+WORKER_STALE_SECONDS = int(os.getenv("WORKER_STALE_SECONDS", "60"))
+OPERATIONS_BACKLOG_SECONDS = int(os.getenv("OPERATIONS_BACKLOG_SECONDS", "300"))
+if WORKER_STALE_SECONDS <= 0 or OPERATIONS_BACKLOG_SECONDS <= 0:
+    raise ImproperlyConfigured("Operations alert thresholds must be positive.")
 # Hosted rehearsals can opt in to the sandbox payment simulator and notification outbox. Production never can.
 SANDBOX_INTEGRATIONS_ENABLED = ENVIRONMENT == "staging" and os.getenv("SANDBOX_INTEGRATIONS_ENABLED") == "1"
 PAYMENT_SIMULATION_ENABLED = LOCAL or SANDBOX_INTEGRATIONS_ENABLED
@@ -47,6 +52,7 @@ INSTALLED_APPS = [
     "fulfillment",
     "settlements",
     "reporting",
+    "operations",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [

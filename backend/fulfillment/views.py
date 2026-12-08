@@ -1,4 +1,4 @@
-from django.db.models import F, Prefetch
+from django.db.models import Prefetch
 from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import BasePermission
@@ -8,12 +8,12 @@ from accounts.access import staff_roles, workspace_roles
 from communities.access import assigned_apartments
 from orders.models import Order, OrderLine
 from orders.serializers import timestamp
-from payments.models import PaymentAttempt
 
 from .models import Fulfillment
 from .serializers import AssignmentInput, HandoffInput, PickPackInput, ReturnInput
 from .services import (
-    DISPATCHED_STATES, assign_driver, available_drivers, decide_return, dispatch_order, pack_order, pick_order, record_handoff,
+    DISPATCHED_STATES, assign_driver, available_drivers, decide_return, dispatch_order,
+    eligible_for_warehouse, pack_order, pick_order, record_handoff,
 )
 
 
@@ -109,11 +109,7 @@ def _stops():
 @api_view(["GET"])
 @permission_classes([IsWarehouse])
 def warehouse_queue(request):
-    orders = _warehouse_orders().filter(
-        qualified_at__isnull=False, status=Order.Status.STAGED, campaign__state="qualified",
-        payment__status=PaymentAttempt.Status.CAPTURED, payment__eligible_for_qualification=True,
-        payment__amount_paise=F("total_paise"),
-    )
+    orders = eligible_for_warehouse(_warehouse_orders())
     return Response({
         "orders": [_warehouse_data(order) for order in orders],
         "drivers": [_driver_data(driver) for driver in available_drivers()],

@@ -21,19 +21,28 @@ app.conf.update(
 @app.task(name="farm2apt.campaign_cutoffs")
 def campaign_cutoffs():
     from campaigns.services import sweep_campaigns
+    from operations.services import mark_heartbeat
 
-    return sweep_campaigns()
+    result = sweep_campaigns()
+    mark_heartbeat("campaign_cutoffs")
+    return result
 
 
 @app.task(name="farm2apt.payment_reconciliation")
 def payment_reconciliation():
     from payments.services import sweep_payments
+    from operations.services import mark_heartbeat
 
-    return sweep_payments()
+    result = sweep_payments()
+    mark_heartbeat("payment_reconciliation")
+    return result
 
 
 @app.task(name="farm2apt.notification_outbox")
 def notification_outbox():
     from notifications.services import sweep_notifications
+    from operations.services import mark_heartbeat
 
-    return sweep_notifications()
+    result = sweep_notifications()
+    mark_heartbeat("notification_outbox")
+    return result

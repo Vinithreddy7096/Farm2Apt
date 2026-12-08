@@ -75,10 +75,19 @@ def test_synthetic_buying_cycle(shop, minimum):
     assert report["reconciliation"]["unmatched_refunds"] == 0
     assert report["reconciliation"]["variance_paise"] == (0 if minimum == 1 else -18000)
     assert report["contribution"]["net_revenue_paise"] == (order.total_paise if minimum == 1 else 0)
+    if minimum == 2:
+        queued = finance.post(f"/api/v1/staff/settlements/purchase-orders/{lot.receipt.order_id}/sync/")
+        draft = queued.json()[0]
+        assert draft["total_paise"] == 18000
+        assert finance.post(f"/api/v1/staff/settlements/{draft['id']}/approve/").status_code == 200
+        report = finance.get(f"/api/v1/staff/pilot-report/?cycle_id={cycle.pk}").json()
+        assert report["reconciliation"]["variance_paise"] == 0
+        assert report["reconciliation"]["unpaid_paise"] == 18000
     print({
         "cycle": cycle.pk, "campaign": campaign["id"], "order": order.pk, "lot": lot_id,
         "scenario": response.json()["state"], "orders": report["orders"], "fill": report["fill"][0]["numerator"],
         "refund_paise": 0 if minimum == 1 else refund.amount_paise,
         "notices": Notification.objects.filter(order=order, status="sent").count(),
         "settlement_variance_paise": report["reconciliation"]["variance_paise"],
+        "unpaid_paise": report["reconciliation"]["unpaid_paise"],
     })

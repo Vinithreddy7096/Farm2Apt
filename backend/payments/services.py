@@ -302,8 +302,8 @@ def _isolated(task, item):
     # One failing record must not stop the rest of the sweep.
     try:
         task(item)
-    except Exception:
-        logger.exception("Payment sweep step %s failed for %r", task.__name__, item)
+    except Exception as exc:
+        logger.error("Payment sweep step %s failed (%s)", task.__name__, type(exc).__name__)
 
 
 def sweep_payments():
