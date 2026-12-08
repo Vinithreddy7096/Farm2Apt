@@ -9,6 +9,7 @@ import Workspace from "./workspace/Workspace";
 
 const query = new URLSearchParams(window.location.search);
 const auth0Callback = query.has("state") && (query.has("code") || query.has("error"));
+const homeRequested = window.location.pathname === "/" && !signInRequested && !auth0Callback;
 
 interface ShellProps {
   identity: Identity | null | undefined;
@@ -118,7 +119,7 @@ export default function App({ auth0Enabled = true }: { auth0Enabled?: boolean })
   }, [entryOrigin, loginWithRedirect, usingAuth0]);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || homeRequested) return;
     const url = new URL(window.location.href);
     const method = url.searchParams.get("sign-in");
     if (auth0Enabled && (method === "google" || method === "login" || method === "signup")) {
@@ -162,7 +163,7 @@ export default function App({ auth0Enabled = true }: { auth0Enabled?: boolean })
   }
 
   const workspace = workspaceFromPath();
-  if (!signInRequested && !workspace && !(auth0Enabled && auth0Callback) && !usingAuth0 && !identity) return <LandingPage />;
+  if (homeRequested) return <LandingPage />;
   const allowSignup = !workspace || workspace === "resident" || workspace === "farmer";
 
   return (
