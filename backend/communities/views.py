@@ -4,7 +4,7 @@ import re
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -196,6 +196,45 @@ def staff_registration(request, registration_id):
         registration.handled_by = request.user
         registration.handled_at = timezone.now()
         registration.save(update_fields=["status", "note", "handled_by", "handled_at"])
+    return Response(StaffRegistration(registration).data)
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([IsApartmentOperator])
+@transaction.atomic
+def approve_registration(request, registration_id):
+    registration = get_object_or_404(ApartmentRegistration.objects.select_for_update(), pk=registration_id)
+    if registration.status == ApartmentRegistration.Status.ONBOARDED:
+        return Response(StaffRegistration(registration).data)
+    if registration.status == ApartmentRegistration.Status.DECLINED:
+        return Response({"detail": "Reopen this request before approving it."}, status=409)
+
+    # Duplicate submissions lock different registration rows. Serialize hub lookup and creation by name.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(upper(%s), 47982))", [registration.society_name],
+        )
+    matching_hubs = Apartment.objects.select_for_update().filter(
+        Q(city__iexact=registration.city) | Q(city=""),
+        Q(pin_code=registration.pin_code) | Q(pin_code=""),
+        name__iexact=registration.society_name,
+    ).order_by("pk")
+    matches = list(matching_hubs[:2])
+    if len(matches) > 1:
+        return Response({"detail": "Multiple communities match this registration. Review them in Communities first."},
+                        status=409)
+    hub = matches[0] if matches else Apartment(name=registration.society_name)
+    hub.city = hub.city or registration.city
+    hub.pin_code = hub.pin_code or registration.pin_code
+    hub.pilot_approved = True
+    hub.save()
+
+    registration.status = ApartmentRegistration.Status.ONBOARDED
+    registration.note = registration.note or "Approved for the pilot."
+    registration.handled_by = request.user
+    registration.handled_at = timezone.now()
+    registration.save(update_fields=["status", "note", "handled_by", "handled_at"])
     return Response(StaffRegistration(registration).data)
 
 

@@ -32,11 +32,15 @@ const dayLabel: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", t
 const received = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 /** Society sign-ups from the public Register Your Apartment page. */
-export default function RegistrationRequests({ heading: Heading }: { heading: "h2" | "h3" }) {
+export default function RegistrationRequests({ heading: Heading, onApproved }: {
+  heading: "h2" | "h3";
+  onApproved: () => Promise<void>;
+}) {
   const [registrations, setRegistrations] = useState<Registration[]>();
   const [filter, setFilter] = useState<RegistrationStatus | "all">("new");
   const [editing, setEditing] = useState<number>();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -50,22 +54,32 @@ export default function RegistrationRequests({ heading: Heading }: { heading: "h
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function save(event: FormEvent<HTMLFormElement>, id: number) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
+  async function update(id: number, followUp?: FormData) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
-      const updated = await intakeRequest<Registration>(`${path}${id}/`, {
-        method: "PATCH", body: { status: data.get("status"), note: String(data.get("note")).trim() },
-      });
+      const updated = followUp
+        ? await intakeRequest<Registration>(`${path}${id}/`, {
+          method: "PATCH", body: { status: followUp.get("status"), note: String(followUp.get("note")).trim() },
+        })
+        : await intakeRequest<Registration>(`${path}${id}/approve/`, { method: "POST", body: {} });
       setRegistrations((current) => current?.map((item) => item.id === id ? updated : item));
       setEditing(undefined);
+      if (!followUp) {
+        setNotice(`${updated.society_name} approved for the pilot.`);
+        await onApproved();
+      }
     } catch (cause) {
       setError(communityError(cause));
     } finally {
       setBusy(false);
     }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>, id: number) {
+    event.preventDefault();
+    void update(id, new FormData(event.currentTarget));
   }
 
   const shown = registrations?.filter((item) => filter === "all" || item.status === filter);
@@ -76,7 +90,7 @@ export default function RegistrationRequests({ heading: Heading }: { heading: "h
         <Heading>Registration requests</Heading>
         {registrations && <span className="intake-status intake-status--pending">{newCount} new</span>}
       </div>
-      <p className="intake-muted">Societies that registered on the public site. Record each follow-up with a note.</p>
+      <p className="intake-muted">Review requests from societies that registered on the public site.</p>
       <label>Show
         <select value={filter} onChange={(event) => setFilter(event.currentTarget.value as RegistrationStatus | "all")}>
           <option value="new">New</option>
@@ -87,6 +101,7 @@ export default function RegistrationRequests({ heading: Heading }: { heading: "h
         </select>
       </label>
       {error && <div className="intake-error"><p role="alert">{error}</p><button type="button" onClick={() => void refresh()}>Retry</button></div>}
+      {notice && <p role="status" className="intake-success">{notice}</p>}
       {!registrations && !error && <p role="status">Loading registration requests…</p>}
       {shown?.length === 0 && <p className="intake-muted">No registration requests in this view.</p>}
       <ul className="registration-list">
@@ -108,7 +123,7 @@ export default function RegistrationRequests({ heading: Heading }: { heading: "h
             </dl>
             {item.note && <p className="intake-review"><strong>Latest note</strong> {item.note}</p>}
             {editing === item.id ? (
-              <form onSubmit={(event) => void save(event, item.id)}>
+              <form onSubmit={(event) => save(event, item.id)}>
                 <label>Status
                   <select name="status" defaultValue={item.status === "new" ? "contacted" : item.status} disabled={busy}>
                     <option value="contacted">Contacted</option>
@@ -124,9 +139,16 @@ export default function RegistrationRequests({ heading: Heading }: { heading: "h
                 </div>
               </form>
             ) : (
-              <button type="button" className="intake-outline" disabled={busy} onClick={() => setEditing(item.id)}>
-                Record follow-up<span className="sr-only"> for {item.society_name}</span>
-              </button>
+              <div className="intake-actions">
+                {(item.status === "new" || item.status === "contacted") && (
+                  <button type="button" disabled={busy} onClick={() => void update(item.id)}>
+                    Approve for pilot
+                  </button>
+                )}
+                <button type="button" className="intake-outline" disabled={busy} onClick={() => setEditing(item.id)}>
+                  Record follow-up<span className="sr-only"> for {item.society_name}</span>
+                </button>
+              </div>
             )}
           </li>
         ))}

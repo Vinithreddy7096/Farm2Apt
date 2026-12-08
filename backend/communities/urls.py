@@ -8,6 +8,7 @@ urlpatterns = [
     path("apartment-registrations/", views.apartment_registration),
     path("staff/apartment-registrations/", views.staff_registrations),
     path("staff/apartment-registrations/<int:registration_id>/", views.staff_registration),
+    path("staff/apartment-registrations/<int:registration_id>/approve/", views.approve_registration),
     path("communities/directory/", views.community_directory),
     path("communities/availability/", views.community_availability),
     path("communities/<int:apartment_id>/launch-waitlist/", views.launch_waitlist),

@@ -33,6 +33,11 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
     try {
       const result = await intakeRequest<{ communities: StaffCommunity[] }>(staffCommunities);
       setCommunities(result.communities);
+      setSelected((current) => {
+        if (!current) return current;
+        const summary = result.communities.find(({ id }) => id === current.id);
+        return summary ? { ...current, ...summary } : current;
+      });
     } catch (cause) {
       setError(communityError(cause));
     }
@@ -186,7 +191,7 @@ export default function StaffCommunities({ heading: Heading = "h1" }: { heading?
       <JoinRequestsPanel heading={DetailHeading} onDecided={(apartmentId) => {
         if (selected?.id === apartmentId) void select(apartmentId);
       }} />
-      <RegistrationRequests heading={DetailHeading} />
+      <RegistrationRequests heading={DetailHeading} onApproved={refresh} />
     </section>
   );
 }
