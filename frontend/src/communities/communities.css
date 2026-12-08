@@ -98,3 +98,8 @@
 .registration-facts dt { font-size: .72rem; font-weight: 600; color: #50645a; }
 .registration-facts dd { margin: 0; overflow-wrap: anywhere; }
 .registration-list form { display: grid; gap: .75rem; margin-top: .75rem; }
+.hub-launch { display: flex !important; align-items: center; gap: .5rem; font-weight: 500; }
+.hub-launch input { width: auto; }
+.hub-waitlist { display: grid; gap: .4rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line, #d3dcd2); }
+.hub-waitlist h4 { margin: 0; }
+.hub-waitlist ul { margin: 0; padding-left: 1.1rem; }

@@ -76,10 +76,27 @@ function useDirectory(query: string) {
   return { apartments, error };
 }
 
+/** A hub chosen on the availability checker, kept across the sign-in round trip. */
+function chosenHub() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("hub")) {
+    const choice = { q: params.get("q") ?? "", hub: Number(params.get("hub")) };
+    sessionStorage.setItem("farm2apt-join-hub", JSON.stringify(choice));
+    return choice;
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("farm2apt-join-hub") ?? "null") as { q: string; hub: number } | null;
+    return saved && typeof saved.q === "string" && Number.isInteger(saved.hub) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function JoinCommunityPage() {
+  const [preferred] = useState(chosenHub);
   const [identity, setIdentity] = useState<Identity | null>();
   const [requests, setRequests] = useState<JoinRequest[]>([]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(preferred?.q ?? "");
   const { apartments, error: directoryError } = useDirectory(query);
   const [selected, setSelected] = useState<DirectoryApartment>();
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -98,8 +115,10 @@ export default function JoinCommunityPage() {
 
   // Keep the first match selected so the summary card always shows a community.
   useEffect(() => {
-    if (apartments?.length && !apartments.some((item) => item.id === selected?.id)) setSelected(apartments[0]);
-  }, [apartments, selected?.id]);
+    if (apartments?.length && !apartments.some((item) => item.id === selected?.id)) {
+      setSelected(apartments.find((item) => item.id === preferred?.hub) ?? apartments[0]);
+    }
+  }, [apartments, selected?.id, preferred?.hub]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

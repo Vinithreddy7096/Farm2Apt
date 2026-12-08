@@ -9,6 +9,7 @@ export interface Community {
 
 export interface StaffCommunity extends Community {
   pilot_approved: boolean;
+  launch_listed: boolean;
   locality: string;
   city: string;
   pin_code: string;
@@ -35,6 +36,7 @@ export interface StaffCommunityDetails extends StaffCommunity {
   memberships: Enrollment[];
   coordinators: Enrollment[];
   windows: StaffWindow[];
+  launch_waitlist: Array<{ contact: string; created_at: string }>;
 }
 
 export interface AssignedCommunity extends Community {

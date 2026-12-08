@@ -41,6 +41,10 @@ class ApartmentRegistration(models.Model):
         ONBOARDED = "onboarded", "Onboarded"
         DECLINED = "declined", "Declined"
 
+    class Source(models.TextChoices):
+        REGISTER = "register", "Register page"
+        AVAILABILITY = "availability", "Availability checker"
+
     request_key = models.UUIDField(unique=True)
     request_fingerprint = models.CharField(max_length=64)
     society_name = models.CharField(max_length=160)
@@ -48,9 +52,10 @@ class ApartmentRegistration(models.Model):
     pin_code = models.CharField(max_length=6)
     total_flats = models.PositiveIntegerField()
     contact_name = models.CharField(max_length=120)
-    mobile_number = models.CharField(max_length=10)
-    email = models.EmailField(max_length=254)
-    delivery_days = models.JSONField()
+    mobile_number = models.CharField(max_length=10, blank=True)
+    email = models.EmailField(max_length=254, blank=True)
+    delivery_days = models.JSONField(default=list)
+    source = models.CharField(max_length=12, choices=Source, default=Source.REGISTER)
     status = models.CharField(max_length=9, choices=Status, default=Status.NEW)
     note = models.CharField(max_length=500, blank=True)
     handled_by = models.ForeignKey("accounts.User", null=True, on_delete=models.PROTECT, related_name="+")
@@ -62,8 +67,9 @@ class ApartmentRegistration(models.Model):
         indexes = [models.Index(fields=["status", "created_at"], name="registration_status_idx")]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(total_flats__gte=10, pin_code__regex=r"^[1-9][0-9]{5}$",
-                                   mobile_number__regex=r"^[6-9][0-9]{9}$"),
+                condition=models.Q(total_flats__gte=10, pin_code__regex=r"^[1-9][0-9]{5}$")
+                & (models.Q(mobile_number__regex=r"^[6-9][0-9]{9}$") | models.Q(mobile_number=""))
+                & ~models.Q(mobile_number="", email=""),
                 name="registration_details_valid",
             ),
         ]
@@ -98,3 +104,15 @@ class JoinRequest(models.Model):
             models.CheckConstraint(condition=models.Q(mobile_number__regex=r"^[6-9][0-9]{9}$"),
                                    name="join_request_mobile_valid"),
         ]
+
+
+class LaunchWaitlistEntry(models.Model):
+    """A visitor who asked to hear when a launching-soon apartment goes live."""
+
+    apartment = models.ForeignKey("accounts.Apartment", on_delete=models.CASCADE, related_name="launch_waitlist")
+    contact = models.CharField(max_length=254)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "id")
+        constraints = [models.UniqueConstraint(fields=["apartment", "contact"], name="unique_waitlist_contact")]

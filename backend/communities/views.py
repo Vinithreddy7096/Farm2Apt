@@ -1,5 +1,8 @@
 import hashlib
 import json
+import re
+from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
@@ -15,7 +18,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from accounts.models import Apartment, ApartmentMembership, CoordinatorAssignment, User
 
 from .access import IsApartmentOperator, assigned_apartments, bookable_windows, eligible_apartments
-from .models import ApartmentRegistration, DeliveryWindow, JoinRequest
+from .models import ApartmentRegistration, DeliveryWindow, JoinRequest, LaunchWaitlistEntry
 from .serializers import (
     ApartmentEdit,
     ApartmentSummary,
@@ -27,7 +30,10 @@ from .serializers import (
     JoinRequestData,
     JoinRequestInput,
     RegistrationFollowUp,
+    FLAT_BANDS,
     RegistrationInput,
+    ServiceRequestInput,
+    WaitlistInput,
     ResidentWindow,
     StaffApartment,
     StaffApartmentDetail,
@@ -78,6 +84,7 @@ def staff_community_details():
         Prefetch("apartmentmembership_set", queryset=ApartmentMembership.objects.select_related("user").order_by("user__username")),
         Prefetch("coordinatorassignment_set", queryset=CoordinatorAssignment.objects.select_related("user").order_by("user__username")),
         "delivery_windows",
+        "launch_waitlist",
     )
 
 
@@ -274,3 +281,94 @@ def staff_join_decision(request, request_id):
     join.handled_at = timezone.now()
     join.save(update_fields=["status", "note", "handled_by", "handled_at", "updated_at"])
     return Response(StaffJoinRequest(join).data)
+
+
+WAITLIST_TARGET = 25
+INDIA = ZoneInfo("Asia/Kolkata")
+WEEKDAY_CODES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def area_filter(term):
+    """A PIN matches its postal district (first three digits); other text matches names and places."""
+    pin = re.search(r"(?<![0-9])([1-9][0-9]{5})(?![0-9])", term)
+    if pin:
+        return Q(pin_code__startswith=pin.group(1)[:3]), pin.group(1)
+    text = term.strip(" ,")
+    if not text:
+        return Q(), ""
+    return Q(name__icontains=text) | Q(locality__icontains=text) | Q(city__icontains=text) | Q(pin_code__startswith=text), ""
+
+
+def nearest_first(apartments, pin):
+    return sorted(apartments, key=lambda apartment: (apartment.pin_code != pin, apartment.name.casefold(), apartment.pk))
+
+
+@never_cache
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def community_availability(request):
+    """Public availability checker: live apartments plus those launching soon near a PIN or place."""
+    match, pin = area_filter(request.query_params.get("q", "")[:80])
+    now = timezone.now()
+    upcoming = DeliveryWindow.objects.filter(active=True, starts_at__gt=now, starts_at__lte=now + timedelta(days=14))
+    live = Apartment.objects.filter(match, pilot_approved=True).annotate(active_families=Count(
+        "apartmentmembership", filter=Q(apartmentmembership__active=True, apartmentmembership__user__is_active=True),
+    )).prefetch_related(Prefetch("delivery_windows", queryset=upcoming.order_by("starts_at", "id"), to_attr="upcoming_windows"))
+    launching = Apartment.objects.filter(match, pilot_approved=False, launch_listed=True).annotate(
+        waitlist_count=Count("launch_waitlist"),
+    )
+    active = []
+    for apartment in nearest_first(live.order_by("name", "id")[:40], pin)[:20]:
+        days = {window.starts_at.astimezone(INDIA).weekday() for window in apartment.upcoming_windows}
+        active.append({**DirectoryApartment(apartment).data, "delivery_days": [WEEKDAY_CODES[day] for day in sorted(days)]})
+    soon = [{
+        "id": apartment.pk, "name": apartment.name, "locality": apartment.locality, "city": apartment.city,
+        "pin_code": apartment.pin_code, "waitlist_count": apartment.waitlist_count, "waitlist_target": WAITLIST_TARGET,
+    } for apartment in nearest_first(launching.order_by("name", "id")[:40], pin)[:20]]
+    return Response({"active": active, "upcoming": soon})
+
+
+class PublicFormThrottle(RegistrationThrottle):
+    scope = "launch_waitlist"
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([PublicFormThrottle])
+def launch_waitlist(request, apartment_id):
+    """Adds a phone number or email to a launching-soon apartment's waitlist. Repeats are harmless."""
+    data = WaitlistInput(data=request.data)
+    data.is_valid(raise_exception=True)
+    apartment = get_object_or_404(Apartment.objects.filter(pilot_approved=False, launch_listed=True), pk=apartment_id)
+    _, created = LaunchWaitlistEntry.objects.get_or_create(apartment=apartment, contact=data.validated_data["contact"])
+    count = LaunchWaitlistEntry.objects.filter(apartment=apartment).count()
+    return Response({"waitlist_count": count, "waitlist_target": WAITLIST_TARGET}, status=201 if created else 200)
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([RegistrationThrottle])
+def service_request(request):
+    """The availability checker's short onboarding request, filed with the full registrations."""
+    data = ServiceRequestInput(data=request.data)
+    data.is_valid(raise_exception=True)
+    details = dict(data.validated_data)
+    kind, contact = details.pop("contact")
+    terms = {**details, "request_key": str(details["request_key"]), "contact": contact}
+    fingerprint = hashlib.sha256(json.dumps(terms, sort_keys=True).encode()).hexdigest()
+    with transaction.atomic():
+        registration, created = ApartmentRegistration.objects.select_for_update().get_or_create(
+            request_key=details["request_key"],
+            defaults={
+                "request_fingerprint": fingerprint, "society_name": details["society_name"].strip(),
+                "city": details["city"], "pin_code": details["pin_code"], "total_flats": FLAT_BANDS[details["flats_band"]],
+                "contact_name": details["contact_name"].strip(), kind: contact,
+                "source": ApartmentRegistration.Source.AVAILABILITY,
+            },
+        )
+    if not created and registration.request_fingerprint != fingerprint:
+        return Response({"detail": "That request key belongs to a different request."}, status=409)
+    body = {"id": registration.pk, "society_name": registration.society_name, "status": registration.status}
+    return Response(body, status=201 if created else 200)

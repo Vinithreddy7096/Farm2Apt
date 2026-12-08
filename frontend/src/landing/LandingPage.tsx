@@ -5,6 +5,7 @@ import HowItWorksPage, { howItWorksPath } from "./HowItWorksPage";
 import AboutPage, { aboutPath } from "./AboutPage";
 import JoinCommunityPage, { joinCommunityPath } from "./JoinCommunityPage";
 import RegisterApartmentPage, { registerApartmentPath } from "./RegisterApartmentPage";
+import AvailabilityPage, { availabilityPath } from "./AvailabilityPage";
 import { Icon, type IconName } from "./icons";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
@@ -18,6 +19,7 @@ const farmerSignInHref = workspacePath("farmer");
 
 const publicPages: Record<string, ComponentType> = {
   [howItWorksPath]: HowItWorksPage, [aboutPath]: AboutPage, [registerApartmentPath]: RegisterApartmentPage, [joinCommunityPath]: JoinCommunityPage,
+  [availabilityPath]: AvailabilityPage,
 };
 
 export function isPublicPath(pathname: string) {
@@ -68,13 +70,15 @@ const faqs = [
 
 
 function AvailabilityChecker() {
-  const [result, setResult] = useState<{ ok: boolean; text: string }>();
+  const [error, setError] = useState("");
   function check(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const pin = String(new FormData(event.currentTarget).get("pincode")).trim();
-    setResult(/^\d{6}$/.test(pin)
-      ? { ok: true, text: `Great news! Farm2Apartment serves apartment communities in PIN ${pin}. Register or join your society to view delivery slots.` }
-      : { ok: false, text: "Please enter a valid 6-digit Indian PIN code." });
+    if (!/^[1-9]\d{5}$/.test(pin)) {
+      setError("Please enter a valid 6-digit Indian PIN code.");
+      return;
+    }
+    window.location.assign(`${availabilityPath}?${new URLSearchParams({ q: pin })}`);
   }
   return (
     <form className="home-checker" id="availability-checker" onSubmit={check} noValidate>
@@ -87,7 +91,7 @@ function AvailabilityChecker() {
         </span>
         <button type="submit">Check Availability</button>
       </div>
-      {result && <p role="status" className={result.ok ? "home-checker-ok" : "home-checker-error"}>{result.text}</p>}
+      {error && <p role="status" className="home-checker-error">{error}</p>}
     </form>
   );
 }

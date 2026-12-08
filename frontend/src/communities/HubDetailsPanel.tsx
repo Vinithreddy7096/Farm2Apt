@@ -1,11 +1,13 @@
 import type { FormEvent } from "react";
 import type { StaffCommunityDetails } from "./community";
 
-/** Location and towers shown to residents on the public Join Your Community page. */
+const joined = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+
+/** Location and towers shown on the public Join Your Community and availability pages. */
 export default function HubDetailsPanel({ apartment, busy, onSave }: {
   apartment: StaffCommunityDetails;
   busy: boolean;
-  onSave: (body: { locality: string; city: string; pin_code: string; towers: string[] }) => Promise<boolean>;
+  onSave: (body: { locality: string; city: string; pin_code: string; towers: string[]; launch_listed: boolean }) => Promise<boolean>;
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -16,6 +18,7 @@ export default function HubDetailsPanel({ apartment, busy, onSave }: {
       city: String(data.get("city")).trim(),
       pin_code: String(data.get("pin_code")).trim(),
       towers,
+      launch_listed: data.get("launch_listed") === "on",
     });
   }
   return (
@@ -31,8 +34,30 @@ export default function HubDetailsPanel({ apartment, busy, onSave }: {
         <label>Towers or blocks, one per line
           <textarea name="towers" rows={3} defaultValue={apartment.towers.join("\n")} disabled={busy} />
         </label>
+        {!apartment.pilot_approved && (
+          <label className="hub-launch">
+            <input type="checkbox" name="launch_listed" defaultChecked={apartment.launch_listed} disabled={busy} />
+            Show as launching soon on the public availability checker
+          </label>
+        )}
         <button type="submit" disabled={busy}>Save hub details</button>
       </form>
+      {apartment.launch_waitlist.length > 0 && (
+        <div className="hub-waitlist">
+          <h4>Launch waitlist ({apartment.launch_waitlist.length})</h4>
+          <p className="intake-muted">Tell these people when the apartment goes live.</p>
+          <ul aria-label="Launch waitlist">
+            {apartment.launch_waitlist.map((entry) => (
+              <li key={entry.contact}>
+                {entry.contact.includes("@")
+                  ? <a href={`mailto:${entry.contact}`}>{entry.contact}</a>
+                  : <a href={`tel:+91${entry.contact}`}>+91 {entry.contact}</a>}
+                <span className="intake-muted"> · {joined.format(new Date(entry.created_at))}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
