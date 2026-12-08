@@ -63,3 +63,6 @@
 @media (max-width: 44rem) {
   .staff-catalog-columns { grid-template-columns: 1fr; }
 }
+.staff-catalog-products { display: grid; gap: .75rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.staff-catalog-products > li + li { padding-top: .75rem; border-top: 1px solid var(--f2a-border); }
+.staff-catalog-products form { margin-top: .75rem; }

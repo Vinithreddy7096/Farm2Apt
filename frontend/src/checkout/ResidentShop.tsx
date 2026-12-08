@@ -7,6 +7,7 @@ import {
   type CatalogPack, type Community, type DeliveryWindow, type OrderInput, type OrderQuote,
   type Placement, type ResidentOrder,
 } from "./residentApi";
+import ShopCatalog from "./ShopCatalog";
 import useOnline from "./useOnline";
 import "./shop.css";
 
@@ -32,6 +33,27 @@ function rememberAttempt(uncertain: boolean) {
   } catch {
     // The pending request remains available in memory if browser storage is disabled.
   }
+}
+
+function untilText(target: number, now: number) {
+  const minutes = Math.floor((target - now) / 60000);
+  if (minutes < 1) return "Ordering closes now";
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const parts = days ? [days + "d", hours + "h"] : hours ? [hours + "h", (minutes % 60) + "m"] : [minutes + "m"];
+  return "Order closes in " + parts.join(" ");
+}
+
+/** Counts down to the moment this delivery stops taking orders. */
+function OrderCutoff({ at }: { at: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const target = Date.parse(at);
+  if (target <= now) return <p className="shop-cutoff">Ordering closed for this delivery</p>;
+  return <p className="shop-cutoff"><span>{untilText(target, now)}</span> · {formatIndiaTime(at)}</p>;
 }
 
 function OrderTotals({ quote }: { quote: OrderQuote }) {
@@ -122,7 +144,6 @@ function OrderCancellation({ order, online, onCancelled }: {
 export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h1" | "h2" }) {
   const online = useOnline();
   const [packs, setPacks] = useState<CatalogPack[]>([]);
-  const [search, setSearch] = useState("");
   const [communities, setCommunities] = useState<Community[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [campaignError, setCampaignError] = useState(false);
@@ -330,22 +351,35 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
   }
 
   const availableById = new Map(packs.map(({ id, available_packs }) => [id, available_packs]));
-  const searchTerm = search.trim().toLocaleLowerCase();
-  const visiblePacks = packs.filter((pack) => [pack.product_name, pack.name, pack.description]
-    .some((text) => text.toLocaleLowerCase().includes(searchTerm)));
   const apartment = communities.find(({ id }) => id === apartmentId);
   const countByPack = new Map(cart.map(({ pack, quantity }) => [pack.id, quantity]));
   const cartHasShortage = cart.some(({ pack, quantity }) => quantity > (availableById.get(pack.id) ?? 0));
   const canEdit = online && !busy && !reviewing && !orderOpen && !recoveryRequired;
   const windowIsCurrent = windows.some((window) => window.id === windowId);
   const sectionTitle = quote ? "Review your order" : order ? "Order #" + order.id : "Your cart";
+  const nextWindow = [...windows].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
+  const nextCampaign = nextWindow && apartmentCampaigns.find((campaign) => campaign.window_id === nextWindow.id && canJoinCampaign(campaign));
+  // Campaign orders close at the campaign cutoff; regular orders close when the window starts.
+  const cutoff = nextCampaign?.cutoff_at ?? nextWindow?.starts_at;
+  const cartControls = {
+    quantity: (pack: CatalogPack) => countByPack.get(pack.id) ?? 0,
+    change: changeQuantity,
+    canEdit,
+  };
 
   return (
     <section className="shop" aria-label="Resident shop">
       <div className="shop-header">
         <div>
           <Heading>Resident workspace</Heading>
-          {apartment && <p>{apartment.name}</p>}
+          {apartment && <p className="shop-deliver-to">Delivering to <strong>{apartment.name}</strong></p>}
+          {nextWindow ? (
+            <div className="shop-next">
+              <p className="shop-next-label">Next scheduled delivery</p>
+              <p className="shop-next-slot">{formatWindow(nextWindow)}</p>
+              {cutoff && <OrderCutoff at={cutoff} key={cutoff} />}
+            </div>
+          ) : apartment && !windowsLoading && <p className="shop-muted">No delivery is scheduled yet. Check back soon.</p>}
         </div>
         <img src="/landing/produce.jpg" alt="" />
       </div>
@@ -390,40 +424,9 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
       {loaded && (communities.length > 0 || !!quote || !!order) && (
         <div className={reviewing || orderOpen ? "shop-layout shop-layout--focused" : "shop-layout"}>
           <section className="shop-catalog" aria-labelledby="resident-catalog-title">
-            <h2 id="resident-catalog-title" tabIndex={-1}>Seasonal produce</h2>
-            {packs.length === 0 && <p>No packs are listed right now.</p>}
-            {packs.length > 0 && (
-              <label className="shop-search">
-                <span className="sr-only">Search produce</span>
-                <input type="search" value={search} placeholder="Search produce" onChange={(event) => setSearch(event.currentTarget.value)} />
-              </label>
-            )}
-            {packs.length > 0 && visiblePacks.length === 0 && <p role="status">No packs match your search.</p>}
-            <ul className="shop-packs">
-              {visiblePacks.map((pack) => (
-                <li key={pack.id} className={pack.available_packs ? "shop-pack" : "shop-pack shop-pack--sold-out"}>
-                  <div>
-                    <h3>{pack.product_name}</h3>
-                    <p>{pack.name}</p>
-                    {pack.description && <p className="shop-muted">{pack.description}</p>}
-                  </div>
-                  <div className="shop-pack-actions">
-                    <div>
-                      <strong>{formatPaise(pack.price_paise)}</strong>
-                      <p className={pack.available_packs ? "shop-muted" : "shop-sold-out"}>{pack.available_packs ? pack.available_packs + " available" : "Sold out"}</p>
-                    </div>
-                    {pack.available_packs > 0 && (
-                      <button
-                        type="button"
-                        aria-label={"Add " + pack.name + " of " + pack.product_name}
-                        disabled={!canEdit || (countByPack.get(pack.id) ?? 0) >= pack.available_packs}
-                        onClick={() => changeQuantity(pack, (countByPack.get(pack.id) ?? 0) + 1)}
-                      >Add</button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <h2 id="resident-catalog-title" tabIndex={-1}>This week&rsquo;s fresh produce</h2>
+            <ShopCatalog packs={packs} cart={cartControls}
+              delivery={nextWindow ? "Delivered " + formatWindow(nextWindow) : "Delivered in your next community slot"} />
           </section>
           <section className="shop-panel" aria-labelledby="resident-cart-title" aria-busy={busy}>
             <h2 id="resident-cart-title" tabIndex={-1} ref={panelHeading}>{sectionTitle}</h2>

@@ -12,7 +12,19 @@ export interface CatalogPack {
   price_paise: number;
   price_version: string;
   available_packs: number;
+  // Shopfront details. Optional so older responses and test fixtures still render.
+  product_id?: number;
+  category?: ProductCategory;
+  organic?: boolean;
+  grade?: "" | "A" | "A+";
+  origin?: string;
+  distance_km?: number | null;
+  storage_tip?: string;
+  image_url?: string;
+  mrp_paise?: number | null;
 }
+
+export type ProductCategory = "vegetables" | "fruits" | "leafy" | "roots" | "herbs" | "staples";
 
 export interface Community {
   id: number;

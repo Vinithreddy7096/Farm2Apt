@@ -1,4 +1,4 @@
-﻿from collections import defaultdict
+from collections import defaultdict
 
 from inventory.models import StockLot
 
@@ -41,6 +41,23 @@ def pack_projection(pack, lots):
         "price_paise": pack.price_paise,
         "price_version": str(pack.price_version),
         "available_packs": max((complete_packs(pack, lot) for lot in lots), default=0),
+        **shopfront(pack),
+    }
+
+
+def shopfront(pack):
+    """Presentation details for resident product cards. None of them affect the price."""
+    product = pack.product
+    return {
+        "product_id": product.pk,
+        "category": product.category,
+        "organic": product.organic,
+        "grade": product.grade,
+        "origin": product.origin,
+        "distance_km": product.distance_km,
+        "storage_tip": product.storage_tip,
+        "image_url": product.image_url,
+        "mrp_paise": pack.mrp_paise,
     }
 
 

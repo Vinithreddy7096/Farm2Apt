@@ -73,6 +73,8 @@ def test_listing_publication_and_version_follow_sellable_terms(pilot):
         "id": draft["id"], "product_name": "Company tomatoes", "name": "Family pack",
         "description": "Seasonal tomatoes for pickup.", "unit": "kg", "inventory_quantity": "1.000",
         "price_paise": 6500, "price_version": first.json()["price_version"], "available_packs": 0,
+        "product_id": draft["product_id"], "category": "vegetables", "organic": False, "grade": "",
+        "origin": "", "distance_km": None, "storage_tip": "", "image_url": "", "mrp_paise": None,
     }
     assert first.json()["price_version"] != draft["price_version"]
     revised = buyer.patch(path, {"price_paise": 6800}, format="json").json()
