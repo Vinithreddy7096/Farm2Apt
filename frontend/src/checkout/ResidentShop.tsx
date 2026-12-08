@@ -3,10 +3,11 @@ import { campaignLabel, canJoinCampaign, formatIndiaTime, type Campaign } from "
 import ResidentCampaigns from "../campaigns/ResidentCampaigns";
 import ResidentPayment from "../payments/ResidentPayment";
 import {
-  CheckoutError, formatPaise, formatWindow, shopError, shopRequest,
+  CheckoutError, defaultPreferences, formatPaise, formatWindow, shopError, shopRequest,
   type CatalogPack, type Community, type DeliveryWindow, type OrderInput, type OrderQuote,
-  type Placement, type ResidentOrder,
+  type DeliveryPreferences, type Placement, type ResidentOrder,
 } from "./residentApi";
+import { CartItems, PreferenceFields, ShopNavigation, preferenceSummary, type ShopView } from "./CartParts";
 import ShopCatalog from "./ShopCatalog";
 import useOnline from "./useOnline";
 import "./shop.css";
@@ -170,6 +171,8 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
   const [loadCount, setLoadCount] = useState(0);
   const [windowRefresh, setWindowRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<ShopView>("shop");
+  const [preferences, setPreferences] = useState<DeliveryPreferences>(defaultPreferences);
   const inflight = useRef(false);
   const panelHeading = useRef<HTMLHeadingElement>(null);
   const reviewing = quote !== null;
@@ -183,8 +186,23 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
   const campaignUnavailable = windowCampaigns.length > 0 && !selectedCampaign;
 
   useEffect(() => {
-    if (reviewing || orderOpen) panelHeading.current?.focus();
+    if (reviewing || orderOpen) {
+      setView("checkout");
+      panelHeading.current?.focus();
+    }
   }, [reviewing, orderOpen]);
+
+  function go(next: ShopView | "orders") {
+    if (next === "orders") {
+      if (!reviewing && !orderOpen) setView("shop");
+      window.requestAnimationFrame(() => document.getElementById("resident-history-title")?.focus());
+      return;
+    }
+    // A quote under review or an open order keeps checkout in front until it is closed.
+    if (reviewing || orderOpen) return;
+    setView(next);
+    window.scrollTo({ top: 0 });
+  }
 
   useEffect(() => {
     if (!online) return;
@@ -313,6 +331,8 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
       items: quote.items.map(({ pack_id, quantity }) => ({ pack_id, quantity })),
       quote_version: quote.quote_version,
       request_key: crypto.randomUUID(),
+      ...preferences,
+      handover_note: preferences.handover_note.trim(),
     };
     rememberAttempt(true);
     try {
@@ -373,22 +393,30 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
     canEdit,
   };
 
-  return (
-    <section className="shop" aria-label="Resident shop">
-      <div className="shop-header">
-        <div className="shop-header-main">
-          <Heading>Resident workspace</Heading>
-          {apartment && <p className="shop-deliver-to">Delivering to <strong>{apartment.name}</strong></p>}
-          {!nextWindow && apartment && !windowsLoading && <p className="shop-muted">No delivery is scheduled yet. Check back soon.</p>}
-        </div>
-        {nextWindow && (
-          <div className="shop-next">
-            <p className="shop-next-label">Next scheduled delivery</p>
-            <p className="shop-next-slot">{formatWindow(nextWindow)}</p>
-          </div>
-        )}
-        {nextWindow && cutoff && <OrderCutoff at={cutoff} key={cutoff} />}
+  const cartCount = cart.reduce((total, { quantity }) => total + quantity, 0);
+  const cartSubtotal = cart.reduce((total, { pack, quantity }) => total + pack.price_paise * quantity, 0);
+  const chosenWindow = windows.find((item) => item.id === windowId);
+  const shopping = view === "shop" && !reviewing && !orderOpen;
+  const deliveryCard = (
+    <div className="shop-header">
+      <div className="shop-header-main">
+        <Heading>Resident workspace</Heading>
+        {apartment && <p className="shop-deliver-to">Delivering to <strong>{apartment.name}</strong></p>}
+        {!nextWindow && apartment && !windowsLoading && <p className="shop-muted">No delivery is scheduled yet. Check back soon.</p>}
       </div>
+      {nextWindow && (
+        <div className="shop-next">
+          <p className="shop-next-label">Next scheduled delivery</p>
+          <p className="shop-next-slot">{formatWindow(nextWindow)}</p>
+        </div>
+      )}
+      {nextWindow && cutoff && <OrderCutoff at={cutoff} key={cutoff} />}
+    </div>
+  );
+
+  return (
+    <section className={"shop shop--" + (shopping ? "browse" : view)} aria-label="Resident shop">
+      {deliveryCard}
       {recoveryRequired && (
         <section className="shop-feedback" aria-labelledby="checkout-recovery-title">
           <h2 id="checkout-recovery-title">Check your orders first</h2>
@@ -407,39 +435,83 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
         </div>
       )}
       {loaded && !communities.length && <p>Ordering is available through an approved apartment community.</p>}
-      {loaded && communities.length > 0 && !reviewing && !orderOpen && (
-        <nav className="shop-navigation" aria-label="Shop sections">
-          {apartmentCampaigns.length > 0 && <a href="#resident-campaigns-title">Campaigns</a>}
-          <a href="#resident-catalog-title">Catalog</a>
-          <a href="#resident-cart-title">Cart ({cart.reduce((total, { quantity }) => total + quantity, 0)})</a>
-          <a href="#resident-history-title">Orders</a>
-        </nav>
-      )}
-      {!reviewing && !orderOpen && apartmentCampaigns.length > 0 && (
+      {loaded && communities.length > 0 && <ShopNavigation view={shopping ? "shop" : view} count={cartCount} go={go} />}
+      {shopping && apartmentCampaigns.length > 0 && (
         <ResidentCampaigns campaigns={apartmentCampaigns} selected={selectedCampaign?.id ?? null} editable={canEdit} choose={(campaign) => {
           setWindowId(campaign.window_id);
           setMessage("");
         }} />
       )}
-      {campaignError && communities.length > 0 && !orderOpen && !reviewing && (
+      {campaignError && communities.length > 0 && shopping && (
         <div className="shop-feedback">
           <p>Group buying campaigns could not be refreshed.</p>
           <button type="button" className="shop-outline" disabled={!online} onClick={() => setLoadCount((value) => value + 1)}>Refresh campaigns</button>
         </div>
       )}
-      {loaded && (communities.length > 0 || !!quote || !!order) && (
-        <div className={reviewing || orderOpen ? "shop-layout shop-layout--focused" : "shop-layout"}>
-          <section className="shop-catalog" aria-labelledby="resident-catalog-title">
-            <h2 id="resident-catalog-title" tabIndex={-1}>This week&rsquo;s fresh produce</h2>
-            <ShopCatalog packs={packs} cart={cartControls}
-              delivery={nextWindow ? "Delivered " + formatWindow(nextWindow) : "Delivered in your next community slot"} />
-          </section>
+
+      {loaded && communities.length > 0 && shopping && (
+        <section className="shop-catalog" aria-labelledby="resident-catalog-title">
+          <h2 id="resident-catalog-title" tabIndex={-1}>This week&rsquo;s fresh produce</h2>
+          <ShopCatalog packs={packs} cart={cartControls}
+            delivery={nextWindow ? "Delivered " + formatWindow(nextWindow) : "Delivered in your next community slot"} />
+          {cartCount > 0 && (
+            <div className="shop-cart-bar">
+              <span>{cartCount} {cartCount === 1 ? "item" : "items"} · {formatPaise(cartSubtotal)}</span>
+              <button type="button" onClick={() => go("cart")}>View cart</button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {loaded && (communities.length > 0 || !!quote || !!order) && view === "cart" && !reviewing && !orderOpen && (
+        <div className="cart-page">
+          <div className="cart-main">
+            <div className="cart-head">
+              <h2 id="resident-cart-title" tabIndex={-1} ref={panelHeading}>Your cart</h2>
+              {cart.length > 0 && <button type="button" className="cart-clear" disabled={!canEdit} onClick={() => setCart([])}>Clear cart</button>}
+            </div>
+            {message && <p className="shop-feedback" role="alert">{message}</p>}
+            {cart.length === 0 ? (
+              <div className="cart-empty">
+                <p><strong>Your basket is empty</strong></p>
+                <p className="shop-muted">Add fresh fruits and vegetables{nextWindow ? " before the cutoff for " + formatWindow(nextWindow) : ""}.</p>
+                <button type="button" onClick={() => go("shop")}>Browse this week&rsquo;s harvest</button>
+              </div>
+            ) : (
+              <CartItems lines={cart} editable={canEdit} change={changeQuantity} available={(pack) => availableById.get(pack.id) ?? 0} />
+            )}
+          </div>
+          {cart.length > 0 && (
+            <aside className="cart-summary" aria-labelledby="cart-bill-title">
+              <h3 id="cart-bill-title">Bill summary</h3>
+              <dl className="shop-totals">
+                <div><dt>Produce subtotal</dt><dd>{formatPaise(cartSubtotal)}</dd></div>
+                <div><dt>Delivery</dt><dd>{chosenWindow ? formatPaise(chosenWindow.delivery_fee_paise) : "Set by your delivery slot"}</dd></div>
+                <div><dt>Estimated total</dt><dd>{formatPaise(cartSubtotal + (chosenWindow?.delivery_fee_paise ?? 0))}</dd></div>
+              </dl>
+              <button type="button" className="cart-proceed" disabled={cartHasShortage || recoveryRequired} onClick={() => setView("checkout")}>
+                Proceed to checkout
+              </button>
+              <button type="button" className="shop-link" onClick={() => go("shop")}>← Continue shopping</button>
+            </aside>
+          )}
+        </div>
+      )}
+
+      {loaded && (communities.length > 0 || !!quote || !!order) && view === "checkout" && (
+        <div className="cart-page checkout-page">
+          {!reviewing && !orderOpen && (
+            <button type="button" className="shop-link checkout-back" onClick={() => setView("cart")}>← Back to cart</button>
+          )}
           <section className="shop-panel" aria-labelledby="resident-cart-title" aria-busy={busy}>
-            <h2 id="resident-cart-title" tabIndex={-1} ref={panelHeading}>{sectionTitle}</h2>
+            <h2 id="resident-cart-title" tabIndex={-1} ref={panelHeading}>{quote || order ? sectionTitle : "Checkout"}</h2>
             {message && <p className="shop-feedback" role="alert">{message}</p>}
             {quote && (
               <>
                 <OrderTotals quote={quote} />
+                <ul className="checkout-preferences" aria-label="Delivery preferences">
+                  {preferenceSummary(pending ? { ...defaultPreferences, ...pending } as DeliveryPreferences : preferences).map((line) => <li key={line}>{line}</li>)}
+                </ul>
                 <p className="shop-muted">{pending ? "Reconnect and retry this same order to check the result." :
                   quote.campaign_id ? "Complete payment from the order before the campaign cutoff." : "This stages your order. No payment is due now."}</p>
                 <div className="shop-buttons">
@@ -458,6 +530,11 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
               <>
                 <p className="shop-order-status" role="status">{order.status === "staged" ? "Order staged" : "Order cancelled"}</p>
                 <OrderTotals quote={order} />
+                {order.preferences && (
+                  <ul className="checkout-preferences" aria-label="Delivery preferences">
+                    {preferenceSummary(order.preferences).map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                )}
                 {order.campaign_state && <p>Campaign status · {campaignLabel[order.campaign_state]}</p>}
                 <OrderCancellation order={order} online={online} key={"cancel-" + order.id + order.status} onCancelled={(next) => {
                   setOrder(next);
@@ -467,71 +544,86 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
                   <ResidentPayment order={order} key={order.id} refreshOrder={() => void showOrder(order.id)} />
                 ) : <p>No payment collected.</p>}
                 <div className="shop-buttons">
-                  <button type="button" className="shop-outline" onClick={() => { setOrder(null); setMessage(""); }}>Back to shop</button>
+                  <button type="button" className="shop-outline" onClick={() => { setOrder(null); setMessage(""); setView("shop"); }}>Back to shop</button>
                 </div>
               </>
             )}
             {!quote && !order && (
-              <form onSubmit={review}>
-                {cart.length === 0 && <p>Add packs to start your order.</p>}
-                <ul className="shop-lines shop-cart">
-                  {cart.map(({ pack, quantity }) => {
-                    const maximum = availableById.get(pack.id) ?? 0;
-                    return (
+              <form onSubmit={review} className="checkout-form">
+                <fieldset className="checkout-step" disabled={!canEdit}>
+                  <legend><span className="checkout-step-number">1</span>Delivery location &amp; slot</legend>
+                  <label>
+                    Apartment
+                    <select value={apartmentId ?? ""} onChange={(event) => {
+                      const id = Number(event.currentTarget.value);
+                      if (id === apartmentId) return;
+                      setApartmentId(id);
+                      setWindowId(null);
+                      setWindows([]);
+                      setMessage("");
+                    }}>
+                      {communities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    Delivery window
+                    <select value={windowId ?? ""} disabled={windowsLoading || !windows.length} onChange={(event) => {
+                      const id = Number(event.currentTarget.value) || null;
+                      setWindowId(id);
+                      setMessage("");
+                    }}>
+                      <option value="">Choose a window</option>
+                      {windows.map((item) => <option key={item.id} value={item.id}>{formatWindow(item)} · {formatPaise(item.delivery_fee_paise)}</option>)}
+                    </select>
+                  </label>
+                  {windowsLoading && <p role="status">Checking delivery windows…</p>}
+                  {windowError && (
+                    <div className="shop-feedback">
+                      <p role="alert">{windowError}</p>
+                      <button type="button" className="shop-outline" disabled={!online} onClick={() => setWindowRefresh((current) => current + 1)}>Retry windows</button>
+                    </div>
+                  )}
+                  {online && !windowsLoading && !windowError && !windows.length && <p>No delivery windows are available.</p>}
+                  {windowCampaigns.length > 0 && (
+                    <ResidentCampaigns campaigns={windowCampaigns} selected={selectedCampaign?.id ?? null} editable={canEdit} choose={(campaign) => {
+                      setWindowId(campaign.window_id);
+                      setMessage("");
+                    }} />
+                  )}
+                  {selectedCampaign && <p>Campaign #{selectedCampaign.id} applies to this delivery window.</p>}
+                  {campaignUnavailable && <p>Campaign checkout for this window is closed or full. Choose another delivery window.</p>}
+                </fieldset>
+                <fieldset className="checkout-step" disabled={!canEdit}>
+                  <legend><span className="checkout-step-number">2</span>Delivery &amp; substitution preferences</legend>
+                  <PreferenceFields value={preferences} disabled={!canEdit} change={setPreferences} />
+                </fieldset>
+                <div className="checkout-summary">
+                  <h3>Order summary</h3>
+                  {cart.length === 0 && <p>Your cart is empty. Add packs to start your order.</p>}
+                  <ul className="shop-lines">
+                    {cart.map(({ pack, quantity }) => (
                       <li key={pack.id}>
-                        <div><strong>{pack.product_name}</strong><p>{pack.name}{quantity > maximum && " · update quantity"}</p></div>
-                        <div className="shop-quantity">
-                          <button type="button" className="shop-outline" aria-label={"Remove one " + pack.name + " of " + pack.product_name} disabled={!canEdit} onClick={() => changeQuantity(pack, quantity - 1)}>−</button>
-                          <span aria-label={"Quantity " + quantity}>{quantity}</span>
-                          <button type="button" className="shop-outline" aria-label={"Add one " + pack.name + " of " + pack.product_name} disabled={!canEdit || quantity >= maximum} onClick={() => changeQuantity(pack, quantity + 1)}>+</button>
-                        </div>
+                        <div><strong>{pack.product_name}</strong><p>{pack.name} × {quantity}</p></div>
+                        <strong>{formatPaise(pack.price_paise * quantity)}</strong>
                       </li>
-                    );
-                  })}
-                </ul>
-                <label>
-                  Apartment
-                  <select value={apartmentId ?? ""} disabled={!canEdit} onChange={(event) => {
-                    const id = Number(event.currentTarget.value);
-                    if (id === apartmentId) return;
-                    setApartmentId(id);
-                    setWindowId(null);
-                    setWindows([]);
-                    setMessage("");
-                  }}>
-                    {communities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                  </select>
-                </label>
-                <label>
-                  Delivery window
-                  <select value={windowId ?? ""} disabled={!canEdit || windowsLoading || !windows.length} onChange={(event) => {
-                    const id = Number(event.currentTarget.value) || null;
-                    setWindowId(id);
-                    setMessage("");
-                  }}>
-                    <option value="">Choose a window</option>
-                    {windows.map((item) => <option key={item.id} value={item.id}>{formatWindow(item)} · {formatPaise(item.delivery_fee_paise)}</option>)}
-                  </select>
-                </label>
-                {windowsLoading && <p role="status">Checking delivery windows…</p>}
-                {windowError && (
-                  <div className="shop-feedback">
-                    <p role="alert">{windowError}</p>
-                    <button type="button" className="shop-outline" disabled={!online} onClick={() => setWindowRefresh((current) => current + 1)}>Retry windows</button>
-                  </div>
-                )}
-                {online && !windowsLoading && !windowError && !windows.length && <p>No delivery windows are available.</p>}
-                {selectedCampaign && <p>Campaign #{selectedCampaign.id} applies to this delivery window.</p>}
-                {campaignUnavailable && <p>Campaign checkout for this window is closed or full. Choose another delivery window.</p>}
-                <button type="submit" disabled={!canEdit || !cart.length || cartHasShortage || !windowIsCurrent || !!loadError || windowsLoading || campaignUnavailable}>
-                  {busy ? "Preparing quote…" : "Review order"}
-                </button>
+                    ))}
+                  </ul>
+                  <dl className="shop-totals">
+                    <div><dt>Subtotal</dt><dd>{formatPaise(cartSubtotal)}</dd></div>
+                    <div><dt>Delivery</dt><dd>{chosenWindow ? formatPaise(chosenWindow.delivery_fee_paise) : "Choose a slot"}</dd></div>
+                    <div><dt>Total</dt><dd>{formatPaise(cartSubtotal + (chosenWindow?.delivery_fee_paise ?? 0))}</dd></div>
+                  </dl>
+                  <button type="submit" disabled={!canEdit || !cart.length || cartHasShortage || !windowIsCurrent || !!loadError || windowsLoading || campaignUnavailable}>
+                    {busy ? "Preparing quote…" : "Review order"}
+                  </button>
+                </div>
               </form>
             )}
           </section>
         </div>
       )}
-      {history && (
+
+      {history && shopping && (
         <section className="shop-history" aria-labelledby="resident-history-title">
           <h2 id="resident-history-title" tabIndex={-1}>Your orders</h2>
           {history.length === 0 && <p>No orders yet.</p>}

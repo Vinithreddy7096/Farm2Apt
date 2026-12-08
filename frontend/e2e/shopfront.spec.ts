@@ -24,6 +24,13 @@ const packs = [
   pack(5, 13, "Baby Corn", "250 g", 3000, { available_packs: 0 }),
 ];
 
+const quote = {
+  apartment_id: 9, apartment_name: apartment.name, window_id: 7, starts_at: windowFixture.starts_at, ends_at: windowFixture.ends_at,
+  quote_version: "a".repeat(64), subtotal_paise: 1800, delivery_fee_paise: 1500, total_paise: 3300,
+  items: [{ pack_id: 1, quantity: 1, product_name: "Hybrid Farm Tomatoes", name: "500 g", price_paise: 1800, price_version: "v1", line_total_paise: 1800 }],
+};
+let placed: unknown;
+
 async function mockShop(page: Page) {
   const fulfill = (route: Route, json: unknown) => route.fulfill({ json });
   await page.context().addCookies([{ name: "csrftoken", value: "shop-test-token", url: new URL("/", test.info().project.use.baseURL).origin }]);
@@ -36,6 +43,11 @@ async function mockShop(page: Page) {
       case "communities/": return fulfill(route, { communities: [apartment] });
       case "communities/9/delivery-windows/": return fulfill(route, { windows: [windowFixture] });
       case "orders/": return fulfill(route, { orders: [] });
+      case "checkout/quote/": return fulfill(route, quote);
+      case "checkout/":
+        placed = route.request().postDataJSON();
+        return fulfill(route, { ...quote, id: 31, status: "staged", created_at: new Date().toISOString(), cancelled_at: null,
+          preferences: { handover: "lobby", handover_note: "MyGate 4821", if_unavailable: "call" } });
       default: return route.fulfill({ status: 404, json: {} });
     }
   });
@@ -85,10 +97,25 @@ test("residents browse the shopfront by category and pick a pack size on the pro
   await expect(details.getByText("₹34.00 in your cart")).toBeVisible();
   await expect(details.getByRole("region", { name: "Related produce" }).getByRole("heading", { name: "Red Onions" })).toBeVisible();
 
-  // Both packs reach the cart, which still drives checkout.
+  // Both packs reach the cart page, then checkout records delivery preferences.
   await details.getByRole("button", { name: "← Back to produce" }).click();
-  const cart = page.getByRole("region", { name: "Your cart" });
+  await page.getByRole("button", { name: "View cart" }).click();
+  const cart = page.getByRole("list", { name: "Items in your cart" });
   await expect(cart.getByText("Hybrid Farm Tomatoes")).toHaveCount(2);
+  await expect(page.getByRole("navigation", { name: "Shop sections" }).getByRole("button", { name: /^Cart/ })).toContainText("2");
+  await cart.getByRole("button", { name: "Remove Hybrid Farm Tomatoes 1 kg from cart" }).click();
+  await expect(cart.getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Proceed to checkout" }).click();
+  await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
+  await page.getByRole("radio", { name: /Tower lobby crate/ }).check();
+  await page.getByLabel("Gate pass or security note (optional)").fill("MyGate 4821");
+  await page.getByRole("radio", { name: /Call me first/ }).check();
+  await page.getByLabel("Delivery window").selectOption(String(windowFixture.id));
+  await page.getByRole("button", { name: "Review order" }).click();
+  await expect(page.getByRole("heading", { name: "Review your order" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Delivery preferences" })).toContainText("Tower lobby crate · MyGate 4821");
+  await page.getByRole("button", { name: "Place staged order" }).click();
+  expect(placed).toMatchObject({ handover: "lobby", handover_note: "MyGate 4821", if_unavailable: "call" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => window.innerWidth),
   );

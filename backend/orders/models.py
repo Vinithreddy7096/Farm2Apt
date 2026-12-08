@@ -8,6 +8,15 @@ class Order(models.Model):
         STAGED = "staged", "Staged"
         CANCELLED = "cancelled", "Cancelled"
 
+    class Handover(models.TextChoices):
+        DOORSTEP = "doorstep", "Doorstep drop"
+        LOBBY = "lobby", "Tower lobby crate"
+        SECURITY = "security", "Leave with security"
+
+    class IfUnavailable(models.TextChoices):
+        REFUND = "refund", "Refund unavailable items"
+        CALL = "call", "Call me first"
+
     resident = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="resident_orders")
     apartment = models.ForeignKey("accounts.Apartment", on_delete=models.PROTECT)
     window = models.ForeignKey("communities.DeliveryWindow", on_delete=models.PROTECT)
@@ -29,6 +38,10 @@ class Order(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cancelled_resident_orders", null=True,
     )
     cancellation_reason = models.CharField(max_length=500, blank=True)
+    # Resident delivery preferences, shown to the warehouse and the driver.
+    handover = models.CharField(max_length=8, choices=Handover, default=Handover.DOORSTEP)
+    handover_note = models.CharField(max_length=200, blank=True)
+    if_unavailable = models.CharField(max_length=6, choices=IfUnavailable, default=IfUnavailable.REFUND)
 
     class Meta:
         ordering = ("-id",)

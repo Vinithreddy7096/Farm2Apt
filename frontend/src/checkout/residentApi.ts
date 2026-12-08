@@ -70,6 +70,7 @@ export interface ResidentOrder extends OrderQuote {
   cancelled_at: string | null;
   campaign_state?: CampaignState;
   qualified_at?: string | null;
+  preferences?: DeliveryPreferences;
   cancellation?: {
     self_service_until: string | null;
     self_service_available: boolean;
@@ -77,7 +78,15 @@ export interface ResidentOrder extends OrderQuote {
   };
 }
 
-export interface Placement extends OrderInput {
+export interface DeliveryPreferences {
+  handover: "doorstep" | "lobby" | "security";
+  handover_note: string;
+  if_unavailable: "refund" | "call";
+}
+
+export const defaultPreferences: DeliveryPreferences = { handover: "doorstep", handover_note: "", if_unavailable: "refund" };
+
+export interface Placement extends OrderInput, Partial<DeliveryPreferences> {
   request_key: string;
   quote_version: string;
 }

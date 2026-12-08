@@ -4,7 +4,7 @@ import { staffError, writeStaff } from "../api/procurement";
 import { formatIndiaTime } from "../campaigns/campaign";
 import { formatWindow } from "../checkout/residentApi";
 import useOnline from "../checkout/useOnline";
-import { fulfillmentLabel, type DriverStop } from "./fulfillment";
+import { deliveryLine, fulfillmentLabel, type DriverStop } from "./fulfillment";
 
 function HandoffForm({ busy, save }: {
   busy: boolean;
@@ -93,6 +93,7 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
               <span className="intake-status" role="status">{fulfillmentLabel[stop.state]}</span>
             </div>
             <p className="intake-muted">Order #{stop.order_id} · {formatWindow(stop)}</p>
+            {stop.delivery && <p className="p5-handover"><strong>Handover</strong> {deliveryLine(stop.delivery)}</p>}
             <ul className="p5-rows">
               {stop.items.map((item, index) => (
                 <li key={index}>{item.quantity} × {item.product_name} · {item.name}</li>

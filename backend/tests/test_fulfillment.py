@@ -156,7 +156,9 @@ def test_short_shipment_records_scope_proof_and_refund(qualified_order, settings
     assert actor(people["resident"]).get(DRIVER).status_code == 403
     stop = driver.get(DRIVER).json()["stops"][0]
     assert stop["items"][0]["quantity"] == 1
-    assert set(stop) == {"order_id", "apartment_name", "starts_at", "ends_at", "state", "handoff_at", "items"}
+    assert set(stop) == {"order_id", "apartment_name", "starts_at", "ends_at", "state", "handoff_at", "items", "delivery"}
+    # Drivers see only how to hand the crate over, never contact or payment details.
+    assert stop["delivery"] == {"handover": "doorstep", "handover_note": "", "if_unavailable": "refund", "flat": ""}
     own_handoffs = actor(people["coordinator"]).get("/api/v1/coordinator/handoffs/").json()
     assert own_handoffs["stops"] == [stop]
     assert actor(people["other-coordinator"]).get("/api/v1/coordinator/handoffs/").json()["stops"] == []

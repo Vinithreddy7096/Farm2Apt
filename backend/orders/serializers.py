@@ -3,6 +3,8 @@ from datetime import UTC
 from django.utils import timezone
 from rest_framework import serializers
 
+from .models import Order
+
 
 class CartLine(serializers.Serializer):
     pack_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
@@ -24,6 +26,9 @@ class Cart(serializers.Serializer):
 class Placement(Cart):
     request_key = serializers.UUIDField()
     quote_version = serializers.RegexField(r"\A[0-9a-f]{64}\Z")
+    handover = serializers.ChoiceField(choices=Order.Handover.choices, default=Order.Handover.DOORSTEP)
+    handover_note = serializers.CharField(max_length=200, required=False, default="", allow_blank=True, trim_whitespace=True)
+    if_unavailable = serializers.ChoiceField(choices=Order.IfUnavailable.choices, default=Order.IfUnavailable.REFUND)
 
 
 class Cancellation(serializers.Serializer):
@@ -57,6 +62,10 @@ def cancellation_data(order):
     }
 
 
+def preferences_data(order):
+    return {"handover": order.handover, "handover_note": order.handover_note, "if_unavailable": order.if_unavailable}
+
+
 def timestamp(value):
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z") if value else None
 
@@ -88,6 +97,7 @@ def order_data(order):
             "line_total_paise": line.line_total_paise,
         } for line in order.items.all()],
         "cancellation": cancellation_data(order),
+        "preferences": preferences_data(order),
     }
     if order.campaign_id:
         data.update(campaign_id=order.campaign_id, campaign_state=order.campaign.state,
