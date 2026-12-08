@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { workspacePath } from "../workspace/routes";
+import Logo from "../brand/Logo";
 import { Icon } from "./icons";
 import { isCurrent, siteNav } from "./siteLinks";
 
@@ -9,10 +10,7 @@ export default function SiteHeader() {
   return (
     <header className="hiw-header">
       <div className="hiw-container hiw-header-row">
-        <a className="hiw-brand" href="/">
-          <span className="home-brand-mark"><Icon name="leaf" size={18} /></span>
-          Farm2Apartment
-        </a>
+        <Logo />
         <nav className="hiw-nav" aria-label="Explore Farm2Apartment">
           {siteNav.map(({ href, label }) => (
             <a key={href} href={href} aria-current={isCurrent(href) ? "page" : undefined}>{label}</a>

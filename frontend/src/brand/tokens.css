@@ -1,0 +1,74 @@
+/*
+ * Farm2Apartment design tokens (DESIGN.md, Stitch "UI & Token Board").
+ * Every stylesheet in the app reads colours, type, radii and elevation from here.
+ */
+:root {
+  /* Brand */
+  --f2a-primary: #166534;          /* Deep agricultural green: primary actions, active navigation */
+  --f2a-primary-strong: #004c22;   /* Hover / pressed primary, brand text */
+  --f2a-secondary: #22c55e;        /* Fresh leaf green: availability, progress, focus ring */
+  --f2a-accent: #f59e0b;           /* Harvest orange: promotional badges, urgent callouts */
+  --f2a-ink: #17231b;              /* Body copy, headings, high-contrast icons */
+  --f2a-muted: #404940;            /* Secondary text */
+  --f2a-subtle: #707a6f;           /* Placeholder and tertiary text */
+
+  /* Canvas and surfaces */
+  --f2a-canvas: #f8faf5;
+  --f2a-card: #ffffff;
+  --f2a-surface-low: #e9f7ea;
+  --f2a-surface: #e3f2e5;
+  --f2a-surface-high: #d8e6d9;
+  --f2a-fixed: #a6f4b5;            /* Tinted fills behind green text */
+  --f2a-on-fixed: #00210b;
+
+  /* Semantic */
+  --f2a-success: #16a34a;
+  --f2a-success-ink: #14532d;
+  --f2a-success-tint: #dcfce7;
+  --f2a-warning: #d97706;
+  --f2a-warning-ink: #78350f;
+  --f2a-warning-tint: #fef3c7;
+  --f2a-error: #dc2626;
+  --f2a-error-ink: #991b1b;
+  --f2a-error-tint: #fee2e2;
+
+  /* Lines */
+  --f2a-border: rgb(23 35 27 / .08);
+  --f2a-border-strong: rgb(23 35 27 / .16);
+  --f2a-border-hover: rgb(22 101 52 / .25);
+  --f2a-outline: #bfc9bd;
+
+  /* Elevation */
+  --f2a-shadow-rest: 0 1px 3px rgb(23 35 27 / .04), 0 1px 2px rgb(23 35 27 / .02);
+  --f2a-shadow-hover: 0 4px 12px rgb(23 35 27 / .08);
+  --f2a-shadow-overlay: 0 12px 28px rgb(23 35 27 / .12);
+  --f2a-scrim: rgb(23 35 27 / .4);
+
+  /* Shape */
+  --f2a-radius-sm: .25rem;
+  --f2a-radius: .5rem;             /* Buttons, inputs, selects */
+  --f2a-radius-card: .75rem;       /* Cards and panels */
+  --f2a-radius-lg: 1rem;
+  --f2a-radius-xl: 1.5rem;         /* Modals and feature banners */
+  --f2a-radius-pill: 9999px;
+
+  /* Type: Noto Sans renders Indian scripts when Inter or Manrope lack the glyphs. */
+  --f2a-font-head: "Manrope", "Noto Sans", system-ui, sans-serif;
+  --f2a-font-body: "Inter", "Noto Sans", system-ui, sans-serif;
+
+  /* Spacing */
+  --f2a-space-xs: .25rem;
+  --f2a-space-sm: .5rem;
+  --f2a-space-md: 1rem;
+  --f2a-space-lg: 1.5rem;
+  --f2a-space-xl: 2rem;
+  --f2a-max-width: 80rem;
+}
+
+/* The wordmark: the logo mark plus "Farm2Apartment" with a harvest-orange 2. */
+.f2a-logo { display: inline-flex; align-items: center; gap: .5rem; width: fit-content; color: var(--f2a-primary) !important; text-decoration: none !important; }
+.f2a-logo img { flex: none; display: block; width: auto; height: 2.25rem; }
+.f2a-logo-word { font-family: var(--f2a-font-head); font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
+.f2a-logo-two { color: var(--f2a-accent); }
+.f2a-logo--small img { height: 1.9rem; }
+.f2a-logo--small .f2a-logo-word { font-size: 1.05rem; }
