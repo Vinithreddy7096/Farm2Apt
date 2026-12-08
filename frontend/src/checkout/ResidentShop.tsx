@@ -8,6 +8,7 @@ import {
   type DeliveryPreferences, type Placement, type ResidentOrder,
 } from "./residentApi";
 import { CartItems, PreferenceFields, ShopNavigation, preferenceSummary, type ShopView } from "./CartParts";
+import OrdersPage, { OrderCard, OrderTimeline, PickupPass } from "./OrdersPage";
 import ShopCatalog from "./ShopCatalog";
 import useOnline from "./useOnline";
 import "./shop.css";
@@ -192,15 +193,30 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
     }
   }, [reviewing, orderOpen]);
 
-  function go(next: ShopView | "orders") {
-    if (next === "orders") {
-      if (!reviewing && !orderOpen) setView("shop");
-      window.requestAnimationFrame(() => document.getElementById("resident-history-title")?.focus());
-      return;
+  function go(next: ShopView) {
+    // A quote under review keeps checkout in front until it is placed or edited.
+    if (reviewing) return;
+    if (orderOpen) {
+      setOrder(null);
+      setMessage("");
     }
-    // A quote under review or an open order keeps checkout in front until it is closed.
-    if (reviewing || orderOpen) return;
     setView(next);
+    window.scrollTo({ top: 0 });
+  }
+
+  /** Puts a past basket back in the cart, limited to what is in stock today. */
+  function reorder(past: ResidentOrder) {
+    const lines: CartLine[] = [];
+    let missing = 0;
+    for (const item of past.items) {
+      const pack = packs.find((entry) => entry.id === item.pack_id);
+      const quantity = Math.min(item.quantity, pack?.available_packs ?? 0);
+      if (pack && quantity > 0) lines.push({ pack, quantity });
+      if (!pack || quantity < item.quantity) missing += 1;
+    }
+    setCart(lines);
+    setMessage(missing ? `${missing} ${missing === 1 ? "item is" : "items are"} unavailable or short this week and ${missing === 1 ? "was" : "were"} left out or reduced.` : "");
+    setView("cart");
     window.scrollTo({ top: 0 });
   }
 
@@ -435,7 +451,7 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
         </div>
       )}
       {loaded && !communities.length && <p>Ordering is available through an approved apartment community.</p>}
-      {loaded && communities.length > 0 && <ShopNavigation view={shopping ? "shop" : view} count={cartCount} go={go} />}
+      {loaded && communities.length > 0 && <ShopNavigation view={shopping ? "shop" : orderOpen ? "orders" : view} count={cartCount} go={go} />}
       {shopping && apartmentCampaigns.length > 0 && (
         <ResidentCampaigns campaigns={apartmentCampaigns} selected={selectedCampaign?.id ?? null} editable={canEdit} choose={(campaign) => {
           setWindowId(campaign.window_id);
@@ -529,6 +545,8 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
             {order && (
               <>
                 <p className="shop-order-status" role="status">{order.status === "staged" ? "Order staged" : "Order cancelled"}</p>
+                {order.tracking && order.status === "staged" && <OrderTimeline tracking={order.tracking} />}
+                <PickupPass order={order} />
                 <OrderTotals quote={order} />
                 {order.preferences && (
                   <ul className="checkout-preferences" aria-label="Delivery preferences">
@@ -625,21 +643,20 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
 
       {history && shopping && (
         <section className="shop-history" aria-labelledby="resident-history-title">
-          <h2 id="resident-history-title" tabIndex={-1}>Your orders</h2>
+          <div className="cart-head">
+            <h2 id="resident-history-title" tabIndex={-1}>Your orders</h2>
+            {history.length > 3 && <button type="button" className="shop-link" onClick={() => go("orders")}>See all {history.length} orders</button>}
+          </div>
           {history.length === 0 && <p>No orders yet.</p>}
-          <ul className="shop-lines">
-            {history.map((entry) => (
-              <li key={entry.id}>
-                <div>
-                  <strong>Order #{entry.id}</strong>
-                  <p>{entry.status === "staged" ? "Staged" : "Cancelled"} · {formatPaise(entry.total_paise)}
-                    {entry.campaign_state && " · " + campaignLabel[entry.campaign_state]}</p>
-                </div>
-                <button type="button" className="shop-outline" disabled={!online || busy || !!pending} aria-label={"View order " + entry.id} onClick={() => void showOrder(entry.id)}>View</button>
-              </li>
+          <ul className="order-list">
+            {history.slice(0, 3).map((entry) => (
+              <OrderCard key={entry.id} order={entry} busy={!online || busy || !!pending} open={(id) => void showOrder(id)} reorder={reorder} />
             ))}
           </ul>
         </section>
+      )}
+      {history && view === "orders" && !reviewing && !orderOpen && (
+        <OrdersPage orders={history} busy={!online || busy || !!pending} open={(id) => void showOrder(id)} reorder={reorder} />
       )}
     </section>
   );

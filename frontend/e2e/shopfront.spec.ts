@@ -115,7 +115,7 @@ test("residents browse the shopfront by category and pick a pack size on the pro
   await expect(page.getByRole("heading", { name: "Review your order" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Delivery preferences" })).toContainText("Tower lobby crate · MyGate 4821");
   await page.getByRole("button", { name: "Place staged order" }).click();
-  expect(placed).toMatchObject({ handover: "lobby", handover_note: "MyGate 4821", if_unavailable: "call" });
+  await expect.poll(() => placed).toMatchObject({ handover: "lobby", handover_note: "MyGate 4821", if_unavailable: "call" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => window.innerWidth),
   );

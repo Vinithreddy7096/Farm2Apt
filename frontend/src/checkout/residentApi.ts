@@ -71,6 +71,8 @@ export interface ResidentOrder extends OrderQuote {
   campaign_state?: CampaignState;
   qualified_at?: string | null;
   preferences?: DeliveryPreferences;
+  tracking?: OrderTracking;
+  pickup_pin?: string;
   cancellation?: {
     self_service_until: string | null;
     self_service_available: boolean;
@@ -82,6 +84,14 @@ export interface DeliveryPreferences {
   handover: "doorstep" | "lobby" | "security";
   handover_note: string;
   if_unavailable: "refund" | "call";
+}
+
+export type TrackingState = "ready" | "picked" | "packed" | "dispatched" | "delivered" | "failed";
+
+export interface OrderTracking {
+  state: TrackingState;
+  steps: Array<{ key: "confirmed" | "pick" | "pack" | "dispatch" | "delivered" | "failed"; at: string | null }>;
+  refund_paise: number;
 }
 
 export const defaultPreferences: DeliveryPreferences = { handover: "doorstep", handover_note: "", if_unavailable: "refund" };

@@ -8,14 +8,16 @@ import { deliveryLine, fulfillmentLabel, type DriverStop } from "./fulfillment";
 
 function HandoffForm({ busy, save }: {
   busy: boolean;
-  save: (outcome: string, proof: string) => void;
+  save: (outcome: string, proof: string, pin: string) => void;
 }) {
   const [outcome, setOutcome] = useState("delivered");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const proof = String(new FormData(event.currentTarget).get("proof")).trim();
-    if (proof) save(outcome, proof);
+    const fields = new FormData(event.currentTarget);
+    const proof = String(fields.get("proof")).trim();
+    const pin = outcome === "delivered" ? String(fields.get("pin") ?? "").trim() : "";
+    if (proof) save(outcome, proof, pin);
   }
 
   return (
@@ -29,6 +31,11 @@ function HandoffForm({ busy, save }: {
       <label>{outcome === "failed" ? "Failure reason" : "Handoff proof"}
         <textarea name="proof" rows={2} maxLength={500} required disabled={busy} />
       </label>
+      {outcome === "delivered" && (
+        <label>Resident&rsquo;s pickup PIN (optional)
+          <input name="pin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" disabled={busy} />
+        </label>
+      )}
       <button type="submit" disabled={busy}>Record handoff</button>
     </form>
   );
@@ -60,15 +67,17 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
 
   useEffect(() => { if (online) void refresh(); }, [online, refresh]);
 
-  async function record(orderId: number, outcome: string, proof: string) {
+  async function record(orderId: number, outcome: string, proof: string, pin = "") {
     setBusy(true);
     setError("");
     try {
-      const updated = await writeStaff<DriverStop>(path + orderId + "/handoff/", { outcome, proof });
+      const updated = await writeStaff<DriverStop>(path + orderId + "/handoff/", { outcome, proof, ...(pin && { pin }) });
       setStops((current) => current?.map((stop) => stop.order_id === updated.order_id ? updated : stop));
     } catch (cause) {
-      setError(staffError(cause));
-      setNeedsRefresh(true);
+      const message = staffError(cause);
+      setError(message);
+      // A mistyped PIN can simply be re-entered; other conflicts need the latest stop first.
+      if (!message.includes("PIN")) setNeedsRefresh(true);
     } finally {
       setBusy(false);
     }
@@ -101,7 +110,7 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
             </ul>
             {stop.handoff_at && <p>Recorded {formatIndiaTime(stop.handoff_at)}</p>}
             {!coordinator && stop.state === "dispatched" && (
-              <HandoffForm busy={!online || busy || needsRefresh} save={(outcome, proof) => void record(stop.order_id, outcome, proof)} />
+              <HandoffForm busy={!online || busy || needsRefresh} save={(outcome, proof, pin) => void record(stop.order_id, outcome, proof, pin)} />
             )}
           </article>
         ))}

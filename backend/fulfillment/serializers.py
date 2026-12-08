@@ -24,6 +24,8 @@ class AssignmentInput(serializers.Serializer):
 class HandoffInput(serializers.Serializer):
     outcome = serializers.ChoiceField(choices=[Fulfillment.State.DELIVERED, Fulfillment.State.FAILED])
     proof = serializers.CharField(max_length=500)
+    # Optional during the pilot: the resident's pickup PIN, checked when given.
+    pin = serializers.RegexField(r"^[0-9]{4}$", required=False, error_messages={"invalid": "Enter the 4-digit pickup PIN."})
 
 
 class ReturnInput(serializers.Serializer):

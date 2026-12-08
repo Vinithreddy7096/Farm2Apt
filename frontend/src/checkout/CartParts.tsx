@@ -2,20 +2,20 @@ import { Icon } from "../landing/icons";
 import { productImage } from "./ShopCatalog";
 import { formatPaise, type CatalogPack, type DeliveryPreferences } from "./residentApi";
 
-export type ShopView = "shop" | "cart" | "checkout";
+export type ShopView = "shop" | "cart" | "checkout" | "orders";
 
 /** Shop, Cart and Orders: a top tab row on wide screens, a bottom tab bar on phones. */
-export function ShopNavigation({ view, count, go }: { view: ShopView; count: number; go: (view: ShopView | "orders") => void }) {
+export function ShopNavigation({ view, count, go }: { view: ShopView; count: number; go: (view: ShopView) => void }) {
   return (
     <nav className="shop-tabs" aria-label="Shop sections">
       <button type="button" aria-current={view === "shop" ? "page" : undefined} onClick={() => go("shop")}>
         <Icon name="leaf" size={20} />Shop
       </button>
-      <button type="button" aria-current={view !== "shop" ? "page" : undefined} onClick={() => go("cart")}>
+      <button type="button" aria-current={view === "cart" || view === "checkout" ? "page" : undefined} onClick={() => go("cart")}>
         <Icon name="cart" size={20} />Cart{count > 0 && <span className="shop-tab-count">{count}</span>}
         <span className="sr-only"> ({count} {count === 1 ? "item" : "items"})</span>
       </button>
-      <button type="button" onClick={() => go("orders")}>
+      <button type="button" aria-current={view === "orders" ? "page" : undefined} onClick={() => go("orders")}>
         <Icon name="receipt" size={20} />Orders
       </button>
     </nav>

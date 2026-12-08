@@ -1,6 +1,13 @@
+import secrets
+
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+
+
+def new_pickup_pin():
+    """A 4-digit code the resident shows at handover. It confirms the right person received the crate."""
+    return f"{secrets.randbelow(10000):04d}"
 
 
 class Order(models.Model):
@@ -42,6 +49,7 @@ class Order(models.Model):
     handover = models.CharField(max_length=8, choices=Handover, default=Handover.DOORSTEP)
     handover_note = models.CharField(max_length=200, blank=True)
     if_unavailable = models.CharField(max_length=6, choices=IfUnavailable, default=IfUnavailable.REFUND)
+    pickup_pin = models.CharField(max_length=4, default=new_pickup_pin)
 
     class Meta:
         ordering = ("-id",)
