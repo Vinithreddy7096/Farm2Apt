@@ -3,6 +3,7 @@ import { csrfToken, getIdentity, type Identity } from "../api/session";
 import { workspacePath } from "../workspace/routes";
 import { howItWorksPath } from "./HowItWorksPage";
 import { Icon } from "./icons";
+import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
 import "./landing.css";
 import "./howItWorks.css";
@@ -36,28 +37,7 @@ interface JoinRequest {
 
 type Field = "tower" | "flat_number" | "resident_name" | "mobile_number";
 
-const nav = [
-  { href: howItWorksPath, label: "How It Works" },
-  { href: joinCommunityPath, label: "For Apartments", current: true },
-  { href: "/#for-farmers", label: "For Farmers" },
-  { href: "/#pricing", label: "Pricing" },
-  { href: "#contact", label: "Contact" },
-];
 
-const footerLinks = [
-  { href: howItWorksPath, label: "How It Works" },
-  { href: "/about", label: "About Us" },
-  { href: "/register-apartment", label: "Register Apartment" },
-  { href: joinCommunityPath, label: "Join Community", current: true },
-  { href: workspacePath("farmer"), label: "Become a Farmer Partner" },
-  { href: "/#availability-checker", label: "Availability Checker" },
-  { href: "/#pricing", label: "Pricing & Savings" },
-  { href: "/#faqs", label: "FAQs" },
-  { href: "#contact", label: "Contact & Support" },
-  { href: "#privacy", label: "Privacy Policy" },
-  { href: "#terms", label: "Terms & Conditions" },
-  { href: "#refund", label: "Refund & Cancellation Policy" },
-];
 
 const istTime = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const istDay = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -174,7 +154,7 @@ export default function JoinCommunityPage() {
   return (
     <div className="landing hiw home register join">
       <a className="landing-skip" href="#join-content">Skip to content</a>
-      <SiteHeader nav={nav} />
+      <SiteHeader />
       <main id="join-content" tabIndex={-1} className="join-main">
         <div className="join-head">
           <p className="register-badge"><Icon name="apartment" size={16} />For Apartments • Family Enrollment</p>
@@ -332,22 +312,7 @@ export default function JoinCommunityPage() {
           </aside>
         </div>
       </main>
-      <footer className="hiw-footer join-footer" id="contact">
-        <div className="hiw-container">
-          <div className="join-footer-row">
-            <div>
-              <a className="hiw-brand" href="/">Farm2Apartment</a>
-              <p>Direct farm-to-gate produce for modern apartment communities.</p>
-            </div>
-            <nav aria-label="Footer">
-              {footerLinks.map(({ href, label, current }) => (
-                <a key={label} href={href} aria-current={current ? "page" : undefined}>{label}</a>
-              ))}
-            </nav>
-          </div>
-          <p className="hiw-copyright">© 2025 Farm2Apartment. All rights reserved. | Support: +91 80 4568 9000 | support@farm2apartment.in</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

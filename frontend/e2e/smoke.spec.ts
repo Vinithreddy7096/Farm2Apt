@@ -13,20 +13,26 @@ test("public landing page works without the session API", async ({ page }) => {
   await page.route("**/api/v1/me/", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
-  await page.getByRole("button", { name: "Toggle menu" }).click();
-  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "How It Works" }).click();
-  await expect(page).toHaveURL(/#how-it-works$/);
   await expect(page.getByRole("heading", { name: "From nearby farms to your apartment" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => window.innerWidth),
   );
-  await page.getByRole("link", { name: "See the full process" }).click();
+  await page.getByRole("button", { name: "Toggle menu" }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "How It Works" }).click();
   await expect(page).toHaveURL(/\/how-it-works$/);
   await expect(page.getByRole("heading", {
     name: "One unified supply chain from 50 km farms to your apartment gate.",
   })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Scheduled community delivery" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Join your community" }).last()).toHaveAttribute("href", "/join-community");
+  // Every public page shares the same navigation and footer.
+  await page.getByRole("button", { name: "Toggle menu" }).click();
+  await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText(
+    ["How It Works", "For Apartments", "For Farmers", "Pricing", "Contact"],
+  );
+  for (const group of ["Platform", "Partners", "Support & Legal"]) {
+    await expect(page.getByRole("contentinfo").getByRole("navigation", { name: group })).toBeVisible();
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     await page.evaluate(() => window.innerWidth),
   );

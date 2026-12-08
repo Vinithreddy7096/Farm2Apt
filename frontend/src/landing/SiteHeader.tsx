@@ -1,15 +1,10 @@
 import { useState } from "react";
 import { workspacePath } from "../workspace/routes";
 import { Icon } from "./icons";
-
-export interface NavLink {
-  href: string;
-  label: string;
-  current?: boolean;
-}
+import { isCurrent, siteNav } from "./siteLinks";
 
 /** Public site header with a collapsible menu on narrow screens. */
-export default function SiteHeader({ nav }: { nav: NavLink[] }) {
+export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <header className="hiw-header">
@@ -19,8 +14,8 @@ export default function SiteHeader({ nav }: { nav: NavLink[] }) {
           Farm2Apartment
         </a>
         <nav className="hiw-nav" aria-label="Explore Farm2Apartment">
-          {nav.map(({ href, label, current }) => (
-            <a key={href} href={href} aria-current={current ? "page" : undefined}>{label}</a>
+          {siteNav.map(({ href, label }) => (
+            <a key={href} href={href} aria-current={isCurrent(href) ? "page" : undefined}>{label}</a>
           ))}
         </nav>
         <div className="home-header-actions">
@@ -35,7 +30,7 @@ export default function SiteHeader({ nav }: { nav: NavLink[] }) {
       </div>
       {menuOpen && (
         <nav className="home-mobile-menu" id="site-mobile-menu" aria-label="Menu">
-          {nav.map(({ href, label }) => <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>)}
+          {siteNav.map(({ href, label }) => <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>)}
         </nav>
       )}
     </header>

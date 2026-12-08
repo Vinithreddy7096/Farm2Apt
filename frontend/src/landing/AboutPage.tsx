@@ -2,6 +2,7 @@ import { workspacePath } from "../workspace/routes";
 import { howItWorksPath } from "./HowItWorksPage";
 import { registerApartmentPath } from "./RegisterApartmentPage";
 import { Icon, type IconName } from "./icons";
+import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
 import "./landing.css";
 import "./howItWorks.css";
@@ -12,13 +13,6 @@ export const aboutPath = "/about";
 const residentSignInHref = workspacePath("resident");
 const farmerSignInHref = workspacePath("farmer");
 
-const nav = [
-  { href: howItWorksPath, label: "How It Works" },
-  { href: registerApartmentPath, label: "For Apartments" },
-  { href: "/#for-farmers", label: "For Farmers" },
-  { href: "/#pricing", label: "Pricing" },
-  { href: "#contact", label: "Contact" },
-];
 
 const metrics = [
   { value: "50 km", label: "Local Sourcing Radius", note: "Hyper-local harvests around every city cluster" },
@@ -50,41 +44,12 @@ const pillars: Array<{ icon: IconName; title: string; text: string; foot: string
   },
 ];
 
-const footerGroups = [
-  {
-    title: "Platform",
-    links: [
-      { href: howItWorksPath, label: "How It Works" },
-      { href: aboutPath, label: "About Us", current: true },
-      { href: "/#availability-checker", label: "Availability Checker" },
-      { href: "/#pricing", label: "Pricing & Savings" },
-    ],
-  },
-  {
-    title: "Partners",
-    links: [
-      { href: registerApartmentPath, label: "Register Apartment" },
-      { href: "/join-community", label: "Join Community" },
-      { href: farmerSignInHref, label: "Become a Farmer Partner" },
-      { href: "/#faqs", label: "FAQs" },
-    ],
-  },
-  {
-    title: "Support & Legal",
-    links: [
-      { href: "#contact", label: "Contact & Support" },
-      { href: "#privacy", label: "Privacy Policy" },
-      { href: "#terms", label: "Terms & Conditions" },
-      { href: "#refund", label: "Refund & Cancellation Policy" },
-    ],
-  },
-];
 
 export default function AboutPage() {
   return (
     <div className="landing hiw home about">
       <a className="landing-skip" href="#about-content">Skip to content</a>
-      <SiteHeader nav={nav} />
+      <SiteHeader />
 
       <main id="about-content" tabIndex={-1}>
         <section className="hiw-container about-hero" aria-labelledby="about-title">
@@ -190,28 +155,7 @@ export default function AboutPage() {
         </section>
       </main>
 
-      <footer className="hiw-footer" id="contact">
-        <div className="hiw-container">
-          <div className="hiw-footer-grid about-footer-grid">
-            <div>
-              <a className="hiw-brand" href="/">
-                <span className="home-brand-mark"><Icon name="leaf" size={16} /></span>
-                Farm2Apartment
-              </a>
-              <p>Transparent, managed agricultural supply chain connecting local Indian farms directly to urban apartment communities.</p>
-            </div>
-            {footerGroups.map((group) => (
-              <nav aria-label={group.title} key={group.title}>
-                <h2>{group.title}</h2>
-                {group.links.map(({ href, label, current }) => (
-                  <a key={label} href={href} aria-current={current ? "page" : undefined}>{label}</a>
-                ))}
-              </nav>
-            ))}
-          </div>
-          <p className="hiw-copyright">© 2025 Farm2Apartment. All rights reserved. | Support: +91 80 4568 9000 | support@farm2apartment.in</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

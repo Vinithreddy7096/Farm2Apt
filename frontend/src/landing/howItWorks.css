@@ -142,3 +142,9 @@
 .hiw-footer nav a[aria-current="page"] { color: var(--hiw-primary-strong); font-weight: 600; }
 .hiw-copyright { padding-block: 1.5rem; color: var(--hiw-muted); font-size: .8rem; }
 @media (min-width: 48rem) { .hiw-footer-grid { grid-template-columns: 4fr 2fr 2fr; } }
+
+/* Shared public footer: brand column plus three link columns. */
+.site-footer { margin-top: 0; }
+.site-footer-grid nav { display: grid; gap: .6rem; align-content: start; }
+@media (min-width: 40rem) { .site-footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .site-footer-grid > div:first-child { grid-column: 1 / -1; } }
+@media (min-width: 64rem) { .site-footer-grid { grid-template-columns: 4fr repeat(3, minmax(0, 2.66fr)); } .site-footer-grid > div:first-child { grid-column: auto; } }
