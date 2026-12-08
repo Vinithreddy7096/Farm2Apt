@@ -62,7 +62,7 @@
 .home .home-chips button { min-height: 2.1rem; padding: .3rem 1rem; border-radius: 2rem; border: 1px solid var(--f2a-outline); background: var(--hiw-card); color: var(--hiw-muted); font-size: .75rem; font-weight: 500; }
 .home .home-chips button:hover { border-color: var(--hiw-primary); }
 .home .home-chips button[aria-pressed="true"] { background: var(--hiw-primary); border-color: var(--hiw-primary); color: #fff; }
-.home-produce-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+.home-produce-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .home-produce-card { display: flex; flex-direction: column; justify-content: space-between; padding: 1rem; transition: box-shadow .15s; }
 .home-produce-card:hover { box-shadow: 0 4px 12px rgb(18 30 22 / .08); }
 .home-produce-image { position: relative; height: 10rem; margin-bottom: .75rem; overflow: hidden; border-radius: .5rem; background: var(--hiw-surface-low); }
@@ -78,7 +78,7 @@
   .home-produce-head { flex-direction: row; align-items: flex-end; justify-content: space-between; }
   .home-produce-grid { gap: 1.5rem; }
 }
-@media (min-width: 64rem) { .home-produce-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 64rem) { .home-produce-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* Apartments and pricing */
 .home-split { display: grid; gap: 2rem; }
@@ -138,3 +138,15 @@
 .home .home-footer-grid nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 @media (min-width: 40rem) { .home .home-footer-grid nav { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 48rem) { .home-footer-grid { grid-template-columns: 4fr 8fr; } }
+
+/* Narrow phones: keep logo, Login and the menu button on one line. */
+@media (max-width: 24rem) {
+  .hiw-header-row { gap: .5rem; flex-wrap: wrap; row-gap: .25rem; }
+  .hiw-header .f2a-logo-word { font-size: .95rem; }
+  .hiw-header .f2a-logo img { height: 1.75rem; }
+  .home-header-actions { gap: .4rem; }
+  .home-header-actions .hiw-button--small { padding-inline: .75rem; }
+  .home-produce-grid { gap: .75rem; }
+  .home-produce-card { padding: .75rem; }
+  .home-produce-foot { flex-wrap: wrap; gap: .5rem; }
+}

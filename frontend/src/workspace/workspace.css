@@ -11,7 +11,13 @@
 }
 
 .workspace-brand { flex: none; }
-@media (max-width: 26rem) { .workspace-brand .f2a-logo-word { font-size: 1rem; } .workspace-brand img { height: 1.9rem; } }
+/* Narrow phones: smaller logo and button, and wrap instead of overflowing when fonts render wide. */
+@media (max-width: 26rem) {
+  .workspace-header-row { flex-wrap: wrap; row-gap: .5rem; padding-block: .5rem; gap: .5rem; }
+  .workspace-brand .f2a-logo-word { font-size: .95rem; }
+  .workspace-brand img { height: 1.75rem; }
+  .workspace-shell button.workspace-signout { padding-inline: .75rem; }
+}
 .workspace-header {
   display: block;
   min-height: auto;
