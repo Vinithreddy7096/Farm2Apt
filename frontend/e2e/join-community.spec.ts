@@ -23,9 +23,9 @@ test("a resident asks to join a hub and Apartment Operations approves the member
       await details.getByRole("button", { name: "Approve for pilot" }).click();
     }
     await expect(details.getByRole("button", { name: "Pause pilot access" })).toBeVisible();
-    await details.getByLabel("Locality").fill("Whitefield");
-    await details.getByLabel("City").fill("Bengaluru");
-    await details.getByLabel("PIN code").fill("560048");
+    await details.getByLabel("Locality").fill("Gachibowli");
+    await details.getByLabel("City").fill("Hyderabad");
+    await details.getByLabel("PIN code").fill("500032");
     await details.getByLabel("Towers or blocks, one per line").fill("Tower A (Lilac)\nTower B (Orchid)");
     await details.getByRole("button", { name: "Save hub details" }).click();
     await expect(staff.getByText("Hub details saved.")).toBeVisible();
@@ -43,9 +43,9 @@ test("a resident asks to join a hub and Apartment Operations approves the member
     await signIn(resident, "resident2");
     await expect(resident).toHaveURL(/\/join-community$/);
 
-    await resident.getByRole("searchbox").fill("560048");
+    await resident.getByRole("searchbox").fill("500032");
     await resident.getByRole("radio", { name: /Synthetic Apartment 1/ }).click();
-    await expect(resident.getByRole("region", { name: "Selected community hub" }).getByText("Whitefield, Bengaluru • PIN 560048")).toBeVisible();
+    await expect(resident.getByRole("region", { name: "Selected community hub" }).getByText("Gachibowli, Hyderabad • PIN 500032")).toBeVisible();
     await resident.getByLabel("Tower / Block").selectOption("Tower B (Orchid)");
     await resident.getByLabel("Flat Number").fill(flat);
     await resident.getByLabel("Resident Full Name").fill("Ananya Sharma");

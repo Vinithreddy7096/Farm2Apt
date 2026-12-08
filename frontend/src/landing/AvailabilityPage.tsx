@@ -4,13 +4,15 @@ import { joinCommunityPath } from "./JoinCommunityPage";
 import { Icon } from "./icons";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
+import { examplePin, pilotAreas, pilotCity, pilotLocation } from "./location";
+import { publicRoutes } from "./siteLinks";
 import "./landing.css";
 import "./howItWorks.css";
 import "./home.css";
 import "./register.css";
 import "./availability.css";
 
-export const availabilityPath = "/check-availability";
+export const availabilityPath = publicRoutes.availability;
 
 interface ActiveHub {
   id: number;
@@ -36,7 +38,6 @@ interface LaunchingHub {
 type Filter = "all" | "active" | "upcoming";
 type RequestField = "society_name" | "pin_code" | "city" | "flats_band" | "contact_name" | "contact";
 
-const cities = ["Bengaluru", "Hyderabad", "Pune", "Mumbai", "Chennai"];
 const dayLabel: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 const flatBands = [
   { value: "50-150", label: "50 – 150 Flats" }, { value: "150-300", label: "150 – 300 Flats" },
@@ -46,7 +47,7 @@ const slotTime = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-
 const contactPattern = /^(\+?91[\s-]?)?[6-9]\d{4}\s?\d{5}$|^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function initialQuery() {
-  return new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80) || "Bengaluru";
+  return new URLSearchParams(window.location.search).get("q")?.trim().slice(0, 80) || pilotCity;
 }
 
 function deliveryDays(days: string[]) {
@@ -65,6 +66,7 @@ function useAvailability(query: string) {
   useEffect(() => {
     const controller = new AbortController();
     setError("");
+    setResult(undefined);
     fetch("/api/v1/communities/availability/?" + new URLSearchParams({ q: query }), { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
@@ -141,7 +143,6 @@ function ServiceRequestForm({ query }: { query: string }) {
   const [sent, setSent] = useState("");
   const requestKey = useRef<string>(undefined);
   const pin = /\b[1-9]\d{5}\b/.exec(query)?.[0] ?? "";
-  const city = cities.find((name) => query.toLowerCase().includes(name.toLowerCase())) ?? "Bengaluru";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -204,15 +205,15 @@ function ServiceRequestForm({ query }: { query: string }) {
         </div>
         <div className="register-field">
           <label htmlFor="avail-pin_code">PIN Code</label>
-          <input {...fieldProps("pin_code")} key={pin} defaultValue={pin} inputMode="numeric" maxLength={6} autoComplete="postal-code" placeholder="e.g., 560037" />
+          <input {...fieldProps("pin_code")} key={pin} defaultValue={pin} inputMode="numeric" maxLength={6} autoComplete="postal-code" placeholder={`e.g., ${examplePin}`} />
           {fieldError("pin_code")}
         </div>
       </div>
       <div className="register-pair">
         <div className="register-field">
           <label htmlFor="avail-city">City</label>
-          <select {...fieldProps("city")} key={city} defaultValue={city}>
-            {[...cities, "Delhi NCR", "Other"].map((name) => <option key={name}>{name}</option>)}
+          <select {...fieldProps("city")} defaultValue={pilotCity}>
+            <option value={pilotCity}>{pilotLocation}</option>
           </select>
           {fieldError("city")}
         </div>
@@ -262,8 +263,7 @@ export default function AvailabilityPage() {
   const active = result?.active ?? [];
   const upcoming = result?.upcoming ?? [];
   const pin = /\b[1-9]\d{5}\b/.exec(query)?.[0];
-  const hubCity = cities.find((name) => query.toLowerCase().includes(name.toLowerCase())) ?? active[0]?.city ?? upcoming[0]?.city ?? "";
-  const status = !result ? "Checking…" : active.length ? "Serviceable" : upcoming.length ? "Launching Soon" : "Not Yet Live";
+  const status = error ? "Unavailable" : !result ? "Checking…" : active.length ? "Serviceable" : upcoming.length ? "Launching Soon" : "Not Yet Live";
   const tabs: Array<{ id: Filter; label: string; count: number }> = [
     { id: "all", label: "All", count: active.length + upcoming.length },
     { id: "active", label: "Active Now", count: active.length },
@@ -283,40 +283,39 @@ export default function AvailabilityPage() {
       <main id="availability-content" tabIndex={-1} className="avail-main">
         <section className="avail-hero" aria-labelledby="avail-title">
           <div className="avail-intro">
-            <p className="avail-live"><span aria-hidden="true" />Live in 140+ Apartment Communities</p>
+            <p className="avail-live"><span aria-hidden="true" />Apartment delivery coverage in {pilotLocation}</p>
             <h1 id="avail-title">Check Farm2Apartment Service Availability</h1>
             <p className="hiw-lede">
-              Enter your PIN code or city to see if morning 6:00 AM farm-to-gate deliveries are active in your apartment
-              community, or request onboarding for your society.
+              Enter your PIN code or city to find active delivery communities and their collection slots, or request onboarding for your society.
             </p>
             <form className="avail-search" role="search" onSubmit={(event) => { event.preventDefault(); search(draft); }}>
               <label className="avail-search-field">
                 <Icon name="pin" size={20} />
                 <span className="sr-only">PIN code or city</span>
                 <input type="search" value={draft} maxLength={80} onChange={(event) => setDraft(event.currentTarget.value)}
-                  placeholder="Enter PIN code or city (e.g., 560001, Bengaluru)" />
+                  placeholder={`Enter PIN code or city (e.g., ${examplePin}, ${pilotCity})`} />
               </label>
               <button type="submit"><Icon name="search" size={18} />Check Availability</button>
             </form>
-            <div className="avail-cities" role="group" aria-label="Popular cities">
-              <span>Popular cities:</span>
-              {cities.map((name) => (
-                <button key={name} type="button" aria-pressed={query.toLowerCase() === name.toLowerCase()} onClick={() => search(name)}>{name}</button>
+            <div className="avail-cities" role="group" aria-label="Hyderabad area shortcuts">
+              <button type="button" aria-pressed={query === pilotCity} onClick={() => search(pilotCity)}>{pilotCity}</button>
+              {pilotAreas.map(({ name, pin }) => (
+                <button key={pin} type="button" aria-pressed={query === pin} onClick={() => search(pin)}>{name}</button>
               ))}
             </div>
           </div>
 
           <aside className="hiw-panel avail-map" aria-label="Delivery hub coverage">
             <div className="avail-map-head">
-              <h2><Icon name="pin" size={20} />{hubCity ? `${hubCity} Delivery Hub` : "Delivery Hub"}</h2>
+              <h2><Icon name="pin" size={20} />{pilotLocation}</h2>
               <span>{active.length} Active {active.length === 1 ? "Zone" : "Zones"}</span>
             </div>
-            <div className="avail-map-frame">
-              <img src="/landing/availability-map.jpg" width="800" height="514" alt="Stylized map of delivery hubs across the city" />
+            <div className="avail-coverage">
+              <p>Check a PIN code to see participating communities and upcoming hubs.</p>
               <div className="avail-map-area">
                 <div>
                   <p>Selected Area</p>
-                  <p className="avail-map-place">{query.replace(",", " •")}</p>
+                  <p className="avail-map-place">{pilotAreas.find((area) => area.pin === query)?.name ?? query}</p>
                 </div>
                 <span className={`avail-status avail-status--${active.length ? "live" : "soon"}`}>
                   {active.length > 0 && <Icon name="checkCircle" size={14} />}{status}
@@ -399,13 +398,12 @@ export default function AvailabilityPage() {
             <p className="avail-tag"><Icon name="apartment" size={14} />Unlisted Community?</p>
             <h2 id="avail-request-title">Request Service for Your Apartment</h2>
             <p className="home-muted">
-              Don’t see your apartment society listed? Share your community details and our onboarding team will coordinate
-              with your RWA or Association to set up a dedicated 6:00 AM farm-fresh drop point.
+              Don’t see your apartment society listed? Share your community details so the onboarding team can review delivery options with your association.
             </p>
             <ul>
-              <li><Icon name="checkCircle" size={18} />Zero setup cost for apartment associations</li>
-              <li><Icon name="checkCircle" size={18} />Dedicated cold-chain crate drop at your main gate</li>
-              <li><Icon name="checkCircle" size={18} />Priority launch when 25+ residents sign up</li>
+              <li><Icon name="checkCircle" size={18} />Share your apartment's location and size</li>
+              <li><Icon name="checkCircle" size={18} />Nominate a contact for your community</li>
+              <li><Icon name="checkCircle" size={18} />Review collection options during onboarding</li>
             </ul>
           </div>
           <ServiceRequestForm query={query} />

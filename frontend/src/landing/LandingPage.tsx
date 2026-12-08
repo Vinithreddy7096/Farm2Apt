@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type FormEvent } from "react";
+import { lazy, Suspense, useState, type ComponentType, type FormEvent } from "react";
 import useOnline from "../checkout/useOnline";
 import { workspacePath } from "../workspace/routes";
 import HowItWorksPage, { howItWorksPath } from "./HowItWorksPage";
@@ -6,6 +6,8 @@ import AboutPage, { aboutPath } from "./AboutPage";
 import JoinCommunityPage, { joinCommunityPath } from "./JoinCommunityPage";
 import RegisterApartmentPage, { registerApartmentPath } from "./RegisterApartmentPage";
 import AvailabilityPage, { availabilityPath } from "./AvailabilityPage";
+import { publicRoutes } from "./siteLinks";
+import { examplePin, pilotLocation } from "./location";
 import { Icon, type IconName } from "./icons";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
@@ -15,11 +17,17 @@ import "./home.css";
 
 export const signInRequested = new URLSearchParams(window.location.search).has("sign-in");
 const residentSignInHref = workspacePath("resident");
-const farmerSignInHref = workspacePath("farmer");
 
 const publicPages: Record<string, ComponentType> = {
   [howItWorksPath]: HowItWorksPage, [aboutPath]: AboutPage, [registerApartmentPath]: RegisterApartmentPage, [joinCommunityPath]: JoinCommunityPage,
   [availabilityPath]: AvailabilityPage,
+  [publicRoutes.farmer]: lazy(() => import("./ResourcesPages").then(({ FarmerPartnerPage }) => ({ default: FarmerPartnerPage }))),
+  [publicRoutes.pricing]: lazy(() => import("./ResourcesPages").then(({ PricingPage }) => ({ default: PricingPage }))),
+  [publicRoutes.faq]: lazy(() => import("./ResourcesPages").then(({ FaqPage }) => ({ default: FaqPage }))),
+  [publicRoutes.contact]: lazy(() => import("./ResourcesPages").then(({ ContactPage }) => ({ default: ContactPage }))),
+  [publicRoutes.privacy]: lazy(() => import("./PolicyPages").then(({ PrivacyPage }) => ({ default: PrivacyPage }))),
+  [publicRoutes.terms]: lazy(() => import("./PolicyPages").then(({ TermsPage }) => ({ default: TermsPage }))),
+  [publicRoutes.refunds]: lazy(() => import("./PolicyPages").then(({ RefundPage }) => ({ default: RefundPage }))),
 };
 
 export function isPublicPath(pathname: string) {
@@ -28,7 +36,7 @@ export function isPublicPath(pathname: string) {
 
 export default function LandingPage() {
   const Page = publicPages[window.location.pathname.replace(/\/$/, "")] ?? HomePage;
-  return <Page />;
+  return <Suspense fallback={<p className="shell-loading" role="status">Loading page…</p>}><Page /></Suspense>;
 }
 
 
@@ -46,11 +54,11 @@ const categories: Array<{ id: Category; label: string }> = [
   { id: "fruits", label: "Fruits" },
   { id: "leafy", label: "Leafy Greens" },
 ];
-const produce: Array<{ name: string; origin: string; pack: string; price: string; image: string; alt: string; category: Category }> = [
-  { name: "Alphonso Mangoes", origin: "Ratnagiri", pack: "1 kg (4–5 pcs)", price: "₹320/kg", image: "/landing/produce-mango.jpg", alt: "Ripe Alphonso mangoes", category: "fruits" },
-  { name: "Tender Bhindi (Okra)", origin: "Hoskote", pack: "500 g pack", price: "₹48/kg", image: "/landing/produce-okra.jpg", alt: "Fresh green okra pods", category: "vegetables" },
-  { name: "Farm Tomatoes", origin: "Kolar", pack: "1 kg pack", price: "₹34/kg", image: "/landing/produce-tomato.jpg", alt: "Vine-ripened red tomatoes", category: "vegetables" },
-  { name: "Red Pomegranates", origin: "Nashik", pack: "1 kg (3–4 pcs)", price: "₹160/kg", image: "/landing/produce-pomegranate.jpg", alt: "A whole and a halved red pomegranate", category: "fruits" },
+const produce: Array<{ name: string; pack: string; price: string; image: string; alt: string; category: Category }> = [
+  { name: "Alphonso Mangoes", pack: "1 kg (4–5 pcs)", price: "₹320/kg", image: "/landing/produce-mango.jpg", alt: "Ripe Alphonso mangoes", category: "fruits" },
+  { name: "Tender Bhindi (Okra)", pack: "500 g pack", price: "₹48/kg", image: "/landing/produce-okra.jpg", alt: "Fresh green okra pods", category: "vegetables" },
+  { name: "Farm Tomatoes", pack: "1 kg pack", price: "₹34/kg", image: "/landing/produce-tomato.jpg", alt: "Vine-ripened red tomatoes", category: "vegetables" },
+  { name: "Red Pomegranates", pack: "1 kg (3–4 pcs)", price: "₹160/kg", image: "/landing/produce-pomegranate.jpg", alt: "A whole and a halved red pomegranate", category: "fruits" },
 ];
 
 const faqs = [
@@ -87,7 +95,7 @@ function AvailabilityChecker() {
         <span className="home-checker-field">
           <Icon name="pin" size={18} />
           <input id="pincode-input" name="pincode" inputMode="numeric" maxLength={6} autoComplete="postal-code"
-            placeholder="Enter 6-digit PIN code (e.g. 560037)" />
+            placeholder={`Enter 6-digit PIN code (e.g. ${examplePin})`} />
         </span>
         <button type="submit">Check Availability</button>
       </div>
@@ -128,7 +136,6 @@ function ProduceShowcase() {
             <div>
               <div className="home-produce-image">
                 <img src={item.image} alt={item.alt} loading="lazy" width="1200" height="655" />
-                <span>{item.origin}</span>
               </div>
               <h3>{item.name}</h3>
               <p className="home-muted">{item.pack}</p>
@@ -167,7 +174,7 @@ function HomePage() {
           <div className="home-hero-copy">
             <p className="home-badge"><span aria-hidden="true" />Direct Farm-to-Gate Supply Chain</p>
             <h1 id="landing-title">Farm Fresh. Community Powered.</h1>
-            <p className="hiw-lede">Fresh fruits and vegetables, sourced from nearby farmers and delivered to your community.</p>
+            <p className="hiw-lede">Fresh fruits and vegetables from nearby farms, delivered to apartment communities in {pilotLocation}.</p>
             <div className="hiw-actions">
               <a className="hiw-button" href={registerApartmentPath}>Register Your Apartment <Icon name="arrow" size={18} /></a>
               <a className="hiw-button hiw-button--outline" href={joinCommunityPath}>Join Your Community</a>
@@ -269,7 +276,7 @@ function HomePage() {
               <li><Icon name="checkCircle" size={22} /><div><h3>Direct Bank Transfers</h3><p className="home-muted">Timely digital settlements without commission deductions.</p></div></li>
               <li><Icon name="checkCircle" size={22} /><div><h3>Farm-Gate Pickup</h3><p className="home-muted">Our logistics team collects graded crates right from the farm.</p></div></li>
             </ul>
-            <a className="hiw-button hiw-button--outline" href={farmerSignInHref}>Become a Farmer Partner <Icon name="arrow" size={18} /></a>
+            <a className="hiw-button hiw-button--outline" href={publicRoutes.farmer}>Become a Farmer Partner <Icon name="arrow" size={18} /></a>
           </div>
         </section>
 

@@ -4,6 +4,7 @@ import { registerApartmentPath } from "./RegisterApartmentPage";
 import { Icon, type IconName } from "./icons";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
+import { pilotCity, pilotLocation } from "./location";
 import "./landing.css";
 import "./howItWorks.css";
 import "./home.css";
@@ -18,7 +19,7 @@ const metrics = [
   { value: "50 km", label: "Local Sourcing Radius", note: "Hyper-local harvests around every city cluster" },
   { value: "24 hrs", label: "Harvest-to-Apartment", note: "Picked at dawn, delivered by next morning" },
   { value: "100%", label: "Timely Farmer Payouts", note: "Direct digital settlements within 48 hours" },
-  { value: "120+", label: "Apartment Communities", note: "Trusted by RWAs across Bengaluru & Pune" },
+  { value: pilotCity, label: "Pilot City", note: `Apartment community pilot in ${pilotLocation}` },
 ];
 
 const pillars: Array<{ icon: IconName; title: string; text: string; foot: string; footIcon: IconName }> = [

@@ -28,26 +28,26 @@ def fresh_throttle():
 def area():
     from communities.models import DeliveryWindow
 
-    whitefield = Apartment.objects.create(name="Prestige Shantiniketan", pilot_approved=True, locality="Whitefield",
-                                          city="Bengaluru", pin_code="560048")
-    Apartment.objects.create(name="Central Towers", pilot_approved=True, city="Bengaluru", pin_code="560001")
-    Apartment.objects.create(name="Hyderabad Heights", pilot_approved=True, city="Hyderabad", pin_code="500081")
-    Apartment.objects.create(name="Paused Court", pilot_approved=False, city="Bengaluru", pin_code="560034")
-    soon = Apartment.objects.create(name="Koramangala 4th Block Zone", launch_listed=True, city="Bengaluru",
-                                    pin_code="560034", locality="Koramangala")
-    ApartmentMembership.objects.create(apartment=whitefield, user=User.objects.create_user("member"))
+    gachibowli = Apartment.objects.create(name="Gachibowli Residency", pilot_approved=True, locality="Gachibowli",
+                                          city="Hyderabad", pin_code="500032")
+    Apartment.objects.create(name="Central Towers", pilot_approved=True, city="Hyderabad", pin_code="500004")
+    Apartment.objects.create(name="Warangal Heights", pilot_approved=True, city="Warangal")
+    Apartment.objects.create(name="Paused Court", pilot_approved=False, city="Hyderabad", pin_code="500081")
+    soon = Apartment.objects.create(name="Cyberabad Launch Zone", launch_listed=True, city="Hyderabad",
+                                    pin_code="500081", locality="Cyberabad")
+    ApartmentMembership.objects.create(apartment=gachibowli, user=User.objects.create_user("member"))
     # One window next week and one beyond the two-week horizon.
     tuesday = timezone.now() + timedelta(days=7)
     for offset in (0, 30):
-        DeliveryWindow.objects.create(apartment=whitefield, starts_at=tuesday + timedelta(days=offset),
+        DeliveryWindow.objects.create(apartment=gachibowli, starts_at=tuesday + timedelta(days=offset),
                                       ends_at=tuesday + timedelta(days=offset, hours=1))
-    return whitefield, soon
+    return gachibowli, soon
 
 
 def test_pin_search_lists_the_postal_district_with_the_exact_pin_first(area):
-    body = APIClient().get(AVAILABILITY, {"q": "560001, Bengaluru"}).json()
-    assert [entry["name"] for entry in body["active"]] == ["Central Towers", "Prestige Shantiniketan"]
-    assert [entry["name"] for entry in body["upcoming"]] == ["Koramangala 4th Block Zone"]
+    body = APIClient().get(AVAILABILITY, {"q": "500004, Hyderabad"}).json()
+    assert [entry["name"] for entry in body["active"]] == ["Central Towers", "Gachibowli Residency"]
+    assert [entry["name"] for entry in body["upcoming"]] == ["Cyberabad Launch Zone"]
     live = body["active"][1]
     assert live["active_families"] == 1 and live["next_window"]
     assert len(live["delivery_days"]) == 1
@@ -57,22 +57,22 @@ def test_pin_search_lists_the_postal_district_with_the_exact_pin_first(area):
 
 
 def test_city_search_and_unlisted_hubs(area):
-    body = APIClient().get(AVAILABILITY, {"q": "hyderabad"}).json()
-    assert [entry["name"] for entry in body["active"]] == ["Hyderabad Heights"] and body["upcoming"] == []
+    body = APIClient().get(AVAILABILITY, {"q": "warangal"}).json()
+    assert [entry["name"] for entry in body["active"]] == ["Warangal Heights"] and body["upcoming"] == []
     everything = APIClient().get(AVAILABILITY).json()
     names = [entry["name"] for entry in everything["active"] + everything["upcoming"]]
     assert "Paused Court" not in names
 
 
 def test_waitlist_is_public_deduplicated_and_visible_to_operations(area):
-    whitefield, soon = area
+    gachibowli, soon = area
     path = f"/api/v1/communities/{soon.pk}/launch-waitlist/"
     first = APIClient().post(path, {"contact": "+91 98450 12345"}, format="json")
     assert first.status_code == 201 and first.json() == {"waitlist_count": 1, "waitlist_target": 25}
     assert APIClient().post(path, {"contact": "9845012345"}, format="json").status_code == 200
     assert APIClient().post(path, {"contact": "Ananya@Example.com"}, format="json").json()["waitlist_count"] == 2
     assert APIClient().post(path, {"contact": "12345"}, format="json").status_code == 400
-    assert APIClient().post(f"/api/v1/communities/{whitefield.pk}/launch-waitlist/", {"contact": "9845012345"},
+    assert APIClient().post(f"/api/v1/communities/{gachibowli.pk}/launch-waitlist/", {"contact": "9845012345"},
                             format="json").status_code == 404
     detail = actor(operator()).get(f"/api/v1/staff/communities/{soon.pk}/").json()
     assert [entry["contact"] for entry in detail["launch_waitlist"]] == ["9845012345", "ananya@example.com"]
@@ -80,17 +80,17 @@ def test_waitlist_is_public_deduplicated_and_visible_to_operations(area):
 
 
 def test_operations_lists_a_hub_as_launching_soon(area):
-    whitefield, _ = area
+    gachibowli, _ = area
     hub = Apartment.objects.get(name="Paused Court")
     response = actor(operator()).patch(f"/api/v1/staff/communities/{hub.pk}/", {"launch_listed": True}, format="json")
     assert response.status_code == 200 and response.json()["launch_listed"] is True
-    names = [entry["name"] for entry in APIClient().get(AVAILABILITY, {"q": "560034"}).json()["upcoming"]]
-    assert names == ["Koramangala 4th Block Zone", "Paused Court"]
+    names = [entry["name"] for entry in APIClient().get(AVAILABILITY, {"q": "500081"}).json()["upcoming"]]
+    assert names == ["Cyberabad Launch Zone", "Paused Court"]
 
 
 def service(**overrides):
-    return {"request_key": str(uuid.uuid4()), "society_name": "Purva Fountain Square", "pin_code": "560037",
-            "city": "Bengaluru", "flats_band": "150-300", "contact_name": "Ravi Kumar", "contact": "+91 98450 12345",
+    return {"request_key": str(uuid.uuid4()), "society_name": "Kothaguda Gardens", "pin_code": "500084",
+            "city": "Hyderabad", "flats_band": "150-300", "contact_name": "Ravi Kumar", "contact": "+91 98450 12345",
             **overrides}
 
 

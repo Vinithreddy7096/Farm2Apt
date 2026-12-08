@@ -26,8 +26,8 @@ def registration(**overrides):
     return {
         "request_key": str(uuid4()),
         "society_name": "Prestige Lakeside Habitat",
-        "city": "Bengaluru",
-        "pin_code": "560066",
+        "city": "Hyderabad",
+        "pin_code": "500032",
         "total_flats": 350,
         "contact_name": "Rajesh Kulkarni",
         "mobile_number": "9876543210",
