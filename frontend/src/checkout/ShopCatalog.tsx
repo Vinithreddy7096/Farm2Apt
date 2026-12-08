@@ -74,13 +74,13 @@ interface CartControls {
 }
 
 /** The Add button keeps one accessible name whether it reads "+ Add" or "+" in the stepper. */
-function AddControl({ pack, cart }: { pack: CatalogPack; cart: CartControls }) {
+function AddControl({ pack, cart, wide = false }: { pack: CatalogPack; cart: CartControls; wide?: boolean }) {
   const count = cart.quantity(pack);
   if (!pack.available_packs) return <span className="shop-sold-out">Sold out</span>;
   const add = (
-    <button type="button" className={count ? "shop-step" : "shop-add"} aria-label={"Add " + pack.name + " of " + pack.product_name}
+    <button type="button" className={count ? "shop-step" : wide ? "shop-add shop-add--wide" : "shop-add"} aria-label={"Add " + pack.name + " of " + pack.product_name}
       disabled={!cart.canEdit || count >= pack.available_packs} onClick={() => cart.change(pack, count + 1)}>
-      {count ? "+" : "+ Add"}
+      {count ? "+" : wide ? "Add to cart — " + formatPaise(pack.price_paise) : "+ Add"}
     </button>
   );
   if (!count) return add;
@@ -127,10 +127,18 @@ function ProductDetails({ group, related, cart, delivery, open, close }: {
   const [packId, setPackId] = useState(group.lead.id);
   const heading = useRef<HTMLHeadingElement>(null);
   const pack = group.packs.find((item) => item.id === packId) ?? group.lead;
+  const category = categories.find(({ id }) => id === group.lead.category)?.label;
   useEffect(() => heading.current?.focus(), [group.key]);
   return (
     <article className="shop-details" aria-labelledby="shop-details-title">
-      <button type="button" className="shop-back" onClick={close}>← Back to produce</button>
+      <nav className="shop-breadcrumb" aria-label="Breadcrumb">
+        <button type="button" className="shop-back" onClick={close}>← Back to produce</button>
+        <ol>
+          <li>Shop</li>
+          {category && <li>{category}</li>}
+          <li aria-current="page">{group.name}</li>
+        </ol>
+      </nav>
       <div className="shop-details-grid">
         <div className="shop-details-media">
           <img src={productImage(pack)} alt="" />
@@ -148,7 +156,7 @@ function ProductDetails({ group, related, cart, delivery, open, close }: {
               {group.packs.map((item) => (
                 <label key={item.id} className={item.id === pack.id ? "is-selected" : undefined}>
                   <input type="radio" name="pack-size" value={item.id} checked={item.id === pack.id} onChange={() => setPackId(item.id)} />
-                  {item.name} ({formatPaise(item.price_paise)}){!item.available_packs && " · sold out"}
+                  {item.name} – {formatPaise(item.price_paise)}{!item.available_packs && " · sold out"}
                 </label>
               ))}
             </fieldset>
@@ -163,7 +171,7 @@ function ProductDetails({ group, related, cart, delivery, open, close }: {
             <div><dt>Availability</dt><dd>{pack.available_packs ? pack.available_packs + " packs left" : "Sold out for now"}</dd></div>
           </dl>
           <div className="shop-details-cta">
-            <AddControl pack={pack} cart={cart} />
+            <AddControl pack={pack} cart={cart} wide />
             {cart.quantity(pack) > 0 && <p className="shop-muted">{formatPaise(pack.price_paise * cart.quantity(pack))} in your cart</p>}
           </div>
         </div>

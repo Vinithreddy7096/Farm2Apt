@@ -79,7 +79,7 @@ test("residents browse the shopfront by category and pick a pack size on the pro
   await expect(details.getByRole("heading", { name: "Hybrid Farm Tomatoes", level: 2 })).toBeFocused();
   await expect(details.getByText("Zaheerabad · 38 km from your city")).toBeVisible();
   await expect(details.getByText("Keep in a cool dry place, refrigerate after 2 days.")).toBeVisible();
-  await details.getByRole("radio", { name: "1 kg (₹34.00)" }).check();
+  await details.getByRole("radio", { name: "1 kg – ₹34.00" }).check();
   await expect(details.getByText("Save 26%")).toBeVisible();
   await details.getByRole("button", { name: "Add 1 kg of Hybrid Farm Tomatoes" }).click();
   await expect(details.getByText("₹34.00 in your cart")).toBeVisible();

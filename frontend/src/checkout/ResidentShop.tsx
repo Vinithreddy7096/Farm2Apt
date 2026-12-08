@@ -52,8 +52,14 @@ function OrderCutoff({ at }: { at: string }) {
     return () => window.clearInterval(timer);
   }, []);
   const target = Date.parse(at);
-  if (target <= now) return <p className="shop-cutoff">Ordering closed for this delivery</p>;
-  return <p className="shop-cutoff"><span>{untilText(target, now)}</span> · {formatIndiaTime(at)}</p>;
+  return (
+    <div className="shop-deadline">
+      <p className="shop-next-label">Ordering deadline</p>
+      {target <= now
+        ? <p className="shop-cutoff">Ordering closed for this delivery</p>
+        : <p className="shop-cutoff"><span>{untilText(target, now)}</span> <small>Cutoff {formatIndiaTime(at)}</small></p>}
+    </div>
+  );
 }
 
 function OrderTotals({ quote }: { quote: OrderQuote }) {
@@ -370,18 +376,18 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
   return (
     <section className="shop" aria-label="Resident shop">
       <div className="shop-header">
-        <div>
+        <div className="shop-header-main">
           <Heading>Resident workspace</Heading>
           {apartment && <p className="shop-deliver-to">Delivering to <strong>{apartment.name}</strong></p>}
-          {nextWindow ? (
-            <div className="shop-next">
-              <p className="shop-next-label">Next scheduled delivery</p>
-              <p className="shop-next-slot">{formatWindow(nextWindow)}</p>
-              {cutoff && <OrderCutoff at={cutoff} key={cutoff} />}
-            </div>
-          ) : apartment && !windowsLoading && <p className="shop-muted">No delivery is scheduled yet. Check back soon.</p>}
+          {!nextWindow && apartment && !windowsLoading && <p className="shop-muted">No delivery is scheduled yet. Check back soon.</p>}
         </div>
-        <img src="/landing/produce.jpg" alt="" />
+        {nextWindow && (
+          <div className="shop-next">
+            <p className="shop-next-label">Next scheduled delivery</p>
+            <p className="shop-next-slot">{formatWindow(nextWindow)}</p>
+          </div>
+        )}
+        {nextWindow && cutoff && <OrderCutoff at={cutoff} key={cutoff} />}
       </div>
       {recoveryRequired && (
         <section className="shop-feedback" aria-labelledby="checkout-recovery-title">
