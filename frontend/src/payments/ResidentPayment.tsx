@@ -3,6 +3,7 @@ import { formatIndiaTime } from "../campaigns/campaign";
 import { formatPaise, shopError, shopRequest, type ResidentOrder } from "../checkout/residentApi";
 import useOnline from "../checkout/useOnline";
 import { paymentLabel, refundLabel, type PaymentRecord, type Refund, type SimulationScenario } from "./payment";
+import { openCheckout } from "./razorpayCheckout";
 
 function RefundList({ refunds }: { refunds: Refund[] }) {
   if (!refunds.length) return null;
@@ -28,6 +29,7 @@ export default function ResidentPayment({ order, refreshOrder }: { order: Reside
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [checks, setChecks] = useState(0);
+  const [notice, setNotice] = useState("");
   const path = "orders/" + order.id + "/payment/";
   const payment = record?.payment;
   const confirming = record?.confirmation_pending;
@@ -44,6 +46,42 @@ export default function ResidentPayment({ order, refreshOrder }: { order: Reside
     });
     return () => controller.abort();
   }, [checks, online, path]);
+
+  /** Starts or resumes the Razorpay order, then opens Checkout. The server confirms the result. */
+  async function payWithRazorpay() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const current = record?.checkout ? record : await shopRequest<PaymentRecord>(path, { body: {} });
+      setRecord(current);
+      if (!current.checkout) {
+        setNotice("This payment can no longer be completed here. Refresh payment status.");
+        return;
+      }
+      await openCheckout(current.checkout, {
+        paid: (result) => {
+          setBusy(true);
+          void shopRequest<PaymentRecord>(path + "razorpay/", {
+            body: { razorpay_payment_id: result.razorpay_payment_id, razorpay_signature: result.razorpay_signature },
+          }).then((updated) => {
+            setRecord(updated);
+            setNotice(updated.detail ?? "");
+            refreshOrder();
+          }).catch((cause: unknown) => {
+            setError(shopError(cause));
+            setChecks((value) => value + 1);
+          }).finally(() => setBusy(false));
+        },
+        failed: (reason) => setNotice(reason + " You can try again with another UPI app, card or bank."),
+        closed: () => setChecks((value) => value + 1),
+      });
+    } catch (cause) {
+      setError(cause instanceof Error && !("status" in cause) ? cause.message : shopError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function perform(scenario?: SimulationScenario) {
     setBusy(true);
@@ -68,6 +106,7 @@ export default function ResidentPayment({ order, refreshOrder }: { order: Reside
       {!online && <p>You’re offline. Reconnect to check your payment.</p>}
       {!record && !error && online && <p role="status">Checking payment status…</p>}
       {error && <p className="shop-feedback" role="alert">{error}</p>}
+      {notice && <p className="shop-feedback" role="status">{notice}</p>}
       {payment && (
         <div className="p5-payment-status" role="status">
           <strong>{paymentLabel[payment.status]}</strong>
@@ -77,8 +116,16 @@ export default function ResidentPayment({ order, refreshOrder }: { order: Reside
         </div>
       )}
       {record && !payment && <p>{open ? "Payment hasn’t started." : "No payment was collected."}</p>}
-      {record && !record.simulation_enabled && !payment && open && <p>Simulated payments are unavailable in this environment.</p>}
+      {record && !record.gateway && !record.simulation_enabled && !payment && open && <p>Online payments are unavailable in this environment.</p>}
+      {record?.gateway === "razorpay" && open && (!payment || payment.status === "pending") && (
+        <p className="shop-muted">Pay securely with UPI, cards or netbanking through Razorpay. Your payment details never reach Farm2Apartment.</p>
+      )}
       <div className="shop-buttons">
+        {open && record?.gateway === "razorpay" && (!payment || (payment.status === "pending" && record.checkout)) && (
+          <button type="button" disabled={busy || !online} onClick={() => void payWithRazorpay()}>
+            {busy ? "Opening secure checkout…" : "Pay " + formatPaise(payment?.amount_paise ?? order.total_paise) + " securely"}
+          </button>
+        )}
         {open && record?.simulation_enabled && !payment && (
           <button type="button" disabled={busy || !online} onClick={() => void perform()}>Start simulated payment</button>
         )}

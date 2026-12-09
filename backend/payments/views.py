@@ -10,9 +10,12 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
+from django.conf import settings
+
 from accounts.access import staff_roles
 from orders.models import Order
 
+from . import razorpay as gateway
 from .models import PaymentAttempt, ProviderEvent, SimulatedIntent
 from .serializers import (
     EventInput,
@@ -25,8 +28,12 @@ from .serializers import (
     refund_data,
 )
 from .services import (
+    InvalidCheckout,
     PaymentConflict,
     apply_provider_event,
+    confirm_checkout,
+    handle_razorpay_webhook,
+    payments_enabled,
     resolve_event_exception,
     retry_refund_exception,
     simulate_outcome,
@@ -59,8 +66,27 @@ def payment_projection(order_id):
             and intent.status != SimulatedIntent.Status.PENDING
         ),
         "refunds": [refund_data(refund) for refund in payment.refunds.all()] if payment else [],
-        "simulation_enabled": simulation_enabled(),
+        "simulation_enabled": simulation_enabled() and not gateway.enabled(),
+        "gateway": "razorpay" if gateway.enabled() else ("simulated" if simulation_enabled() else None),
+        "checkout": _razorpay_checkout(payment),
     }
+
+
+def _razorpay_checkout(payment):
+    """What the browser needs to open Razorpay Checkout. The key id is public; the secret never leaves the server."""
+    if not payment or payment.provider != PaymentAttempt.Provider.RAZORPAY or payment.status != PaymentAttempt.Status.PENDING:
+        return None
+    return {
+        "key_id": settings.RAZORPAY_KEY_ID,
+        "order_id": payment.provider_payment_id,
+        "amount_paise": payment.amount_paise,
+        "currency": payment.currency,
+        "name": "Farm2Apartment",
+        "description": f"Order #{payment.order_id}",
+    }
+
+
+GATEWAY_DOWN = {"detail": "Payments are temporarily unavailable. Please try again in a moment."}
 
 
 def require_simulation():
@@ -74,15 +100,62 @@ def order_payment(request, order_id):
     get_object_or_404(Order.objects.only("pk"), pk=order_id, resident=request.user)
     status = 200
     if request.method == "POST":
-        require_simulation()
+        if not payments_enabled():
+            raise PermissionDenied("Online payments are unavailable.")
         if request.data:
             raise ValidationError({"detail": "The payment amount comes from the saved order."})
         try:
             _, created = start_payment(order_id)
         except PaymentConflict as error:
             return Response({"detail": str(error)}, status=409)
+        except gateway.GatewayError:
+            return Response(GATEWAY_DOWN, status=503)
         status = 201 if created else 200
     return Response(payment_projection(order_id), status=status)
+
+
+@never_cache
+@api_view(["POST"])
+def razorpay_confirm(request, order_id):
+    """The browser reports Checkout success. Trusted only after signature checks and a fresh read from Razorpay."""
+    get_object_or_404(Order.objects.only("pk"), pk=order_id, resident=request.user)
+    payment_id = str(request.data.get("razorpay_payment_id", ""))[:100]
+    signature = str(request.data.get("razorpay_signature", ""))[:200]
+    try:
+        confirm_checkout(order_id, payment_id, signature)
+    except InvalidCheckout as error:
+        return Response({"detail": str(error)}, status=400)
+    except PaymentConflict as error:
+        return Response({"detail": str(error)}, status=409)
+    except gateway.GatewayError:
+        # The webhook and the reconciliation sweep will still record the payment.
+        return Response({**payment_projection(order_id), "detail": "We'll confirm your payment shortly."}, status=202)
+    return Response(payment_projection(order_id))
+
+
+@csrf_exempt
+@never_cache
+@require_POST
+def razorpay_webhook(request):
+    if not gateway.enabled():
+        return JsonResponse({"detail": "Razorpay is not configured."}, status=404)
+    raw = request.body
+    if len(raw) > 65536:
+        return JsonResponse({"detail": "Event too large."}, status=400)
+    if not gateway.valid_webhook_signature(raw, request.headers.get("X-Razorpay-Signature", "")):
+        return JsonResponse({"detail": "Invalid signature."}, status=401)
+    try:
+        data = json.loads(raw)
+    except (UnicodeDecodeError, ValueError):
+        return JsonResponse({"detail": "Invalid JSON."}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"detail": "Invalid event."}, status=400)
+    try:
+        handle_razorpay_webhook(data)
+    except PaymentConflict:
+        # A conflicting duplicate is recorded for Finance; tell Razorpay not to resend it.
+        pass
+    return JsonResponse({"status": "ok"})
 
 
 @never_cache
@@ -159,7 +232,8 @@ def finance_reconciliation(request):
 @api_view(["POST"])
 @permission_classes([IsFinance])
 def resolve_refund_exception(request, refund_id):
-    require_simulation()
+    if not payments_enabled():
+        raise PermissionDenied("Online payments are unavailable.")
     form = ResolutionInput(data=request.data)
     form.is_valid(raise_exception=True)
     try:

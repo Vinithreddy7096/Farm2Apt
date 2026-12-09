@@ -8,6 +8,7 @@ export interface Payment {
   amount_paise: number;
   currency: "INR";
   provider_payment_id: string;
+  provider?: "simulated" | "razorpay";
   captured_at: string | null;
   created_at: string;
   expires_at: string;
@@ -24,11 +25,23 @@ export interface Refund {
   provider_refund_id: string;
 }
 
+export interface RazorpayCheckout {
+  key_id: string;
+  order_id: string;
+  amount_paise: number;
+  currency: "INR";
+  name: string;
+  description: string;
+}
+
 export interface PaymentRecord {
   payment: Payment | null;
   refunds: Refund[];
   simulation_enabled: boolean;
   confirmation_pending: boolean;
+  gateway?: "razorpay" | "simulated" | null;
+  checkout?: RazorpayCheckout | null;
+  detail?: string;
 }
 
 export const paymentLabel: Record<PaymentStatus, string> = {
