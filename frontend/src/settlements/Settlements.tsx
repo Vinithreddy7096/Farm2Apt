@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { intakeRequest } from "../api/intake";
 import { staffError, writeStaff } from "../api/procurement";
 import { formatPaise } from "../checkout/residentApi";
+import { EmptyState } from "../intake/presentation";
 
 interface Settlement {
   id: number;
@@ -31,6 +32,7 @@ interface Queue {
 
 const queuePath = "staff/settlements/";
 const statusLabel = { draft: "Pending approval", approved: "Approved", paid: "Paid" };
+const statusTone = { draft: "intake-status--pending", approved: "intake-status--approved", paid: "intake-status--reviewed" };
 
 function SettlementCard({ row, finance, busy, act }: {
   row: Settlement;
@@ -55,9 +57,9 @@ function SettlementCard({ row, finance, busy, act }: {
     <article className="p5-card">
       <div className="p5-card-heading">
         <h3>{row.product} · PO {row.order_id}</h3>
-        <span>{statusLabel[row.status]}</span>
+        <span className={"intake-status " + statusTone[row.status]}>{statusLabel[row.status]}</span>
       </div>
-      <p><strong>{formatPaise(row.total_paise)}</strong></p>
+      <p className="settlement-total">{formatPaise(row.total_paise)}</p>
       {row.payout_reference && <p>Payout reference {row.payout_reference}</p>}
       {row.payout_evidence && <p>Evidence {row.payout_evidence}</p>}
       {row.variance_paise !== undefined && row.variance_paise !== 0 && (
@@ -130,18 +132,37 @@ export default function Settlements({ finance = false }: { finance?: boolean }) 
   }
 
   return (
-    <section className="p5-workspace">
-      <h2>{finance ? "Farmer settlement queue" : "My settlements"}</h2>
-      {error && <p role="alert">{error}</p>}
+    <section className="intake p5-workspace intake-card panel-section" aria-labelledby={finance ? "settlement-queue-title" : "my-settlements-title"}>
+      <div className="panel-head">
+        <h2 id={finance ? "settlement-queue-title" : "my-settlements-title"}>{finance ? "Farmer settlement queue" : "My settlements"}</h2>
+        <p className="intake-muted">{finance
+          ? "Import accepted receipts into draft settlements, adjust, approve and record payouts."
+          : "Payouts for produce accepted at the collection hub."}</p>
+      </div>
+      {error && <p className="intake-error" role="alert">{error}</p>}
       {!data && !error && <p role="status">Loading settlements…</p>}
-      {data?.pending_orders.map((order) => (
-        <p key={order.id}>
-          <button disabled={busy} onClick={() => void act(queuePath + "purchase-orders/" + order.id + "/sync/", {})}>
-            Import accepted receipts · {order.product} · PO {order.id}
-          </button>
-        </p>
-      ))}
-      {data && data.settlements.length === 0 && <p>No settlements recorded.</p>}
+      {!!data?.pending_orders.length && (
+        <section className="panel-section" aria-labelledby="settlement-imports-title">
+          <h3 id="settlement-imports-title">Ready to import <span className="count-pill">{data.pending_orders.length}</span></h3>
+          <ul className="queue-rows">
+            {data.pending_orders.map((order) => (
+              <li key={order.id}>
+                <span className="queue-row-text"><strong>{order.product}</strong><span className="intake-muted">PO {order.id} · Supplier #{order.supplier_id}</span></span>
+                <button type="button" className="staff-outline" disabled={busy}
+                  aria-label={"Import accepted receipts · " + order.product + " · PO " + order.id}
+                  onClick={() => void act(queuePath + "purchase-orders/" + order.id + "/sync/", {})}>
+                  Import accepted receipts
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {data && data.settlements.length === 0 && (
+        <EmptyState title="No settlements recorded.">{finance
+          ? "Import accepted receipts above to start a settlement."
+          : "Settlements appear once the hub accepts your produce."}</EmptyState>
+      )}
       <div className="p5-cards">
         {data?.settlements.map((row) => (
           <SettlementCard key={row.id} row={row} finance={finance} busy={busy}

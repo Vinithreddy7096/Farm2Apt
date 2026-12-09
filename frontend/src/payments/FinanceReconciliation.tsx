@@ -4,6 +4,7 @@ import { staffError, writeStaff } from "../api/procurement";
 import { formatIndiaTime } from "../campaigns/campaign";
 import { formatPaise } from "../checkout/residentApi";
 import useOnline from "../checkout/useOnline";
+import { EmptyState, Metric, PageHead } from "../intake/presentation";
 import { paymentLabel, refundLabel, type Payment, type Refund } from "./payment";
 
 interface FinanceEntry {
@@ -49,12 +50,14 @@ const path = "staff/reconciliation/";
 // Totals come from Django so they cover every payment, not just the loaded pages.
 function ReconciliationSummary({ totals }: { totals: Totals }) {
   return (
-    <dl className="p5-summary">
-      <div className="p5-card"><dt>Simulator captures</dt><dd>{formatPaise(totals.gateway_captured_paise)}</dd></div>
-      <div className="p5-card"><dt>Confirmed refunds</dt><dd>{formatPaise(totals.refunded_paise)}</dd></div>
-      <div className="p5-card"><dt>Outstanding refunds</dt><dd>{formatPaise(totals.outstanding_refund_paise)}</dd></div>
-      <div className="p5-card"><dt>Open payment exceptions</dt><dd>{totals.open_exceptions}</dd></div>
-    </dl>
+    <div className="metrics" role="group" aria-label="Reconciliation totals">
+      <Metric label="Simulator captures" value={formatPaise(totals.gateway_captured_paise)} note="Captured by the payment simulator" tone="accent" />
+      <Metric label="Confirmed refunds" value={formatPaise(totals.refunded_paise)} note="Refunds confirmed by the gateway" />
+      <Metric label="Outstanding refunds" value={formatPaise(totals.outstanding_refund_paise)} note="Awaiting gateway confirmation"
+        tone={totals.outstanding_refund_paise > 0 ? "warn" : undefined} />
+      <Metric label="Open payment exceptions" value={totals.open_exceptions} note="Need a resolution reason"
+        tone={totals.open_exceptions > 0 ? "danger" : undefined} />
+    </div>
   );
 }
 
@@ -121,10 +124,9 @@ export default function FinanceReconciliation({ heading: Heading }: { heading: "
 
   return (
     <section className="intake p5-workspace" aria-label="Finance reconciliation">
-      <div className="p5-title">
-        <div><Heading>Finance and analytics</Heading><p>Simulated payment reconciliation</p></div>
+      <PageHead heading={Heading} eyebrow="Finance" title="Finance and analytics" actions={
         <button type="button" className="staff-outline" disabled={!online || busy} onClick={() => void refresh()}>Refresh reconciliation</button>
-      </div>
+      }>Reconcile simulated payments and refunds, approve farmer settlements and review pilot performance.</PageHead>
       {!online && <p role="status">You’re offline. Reconnect to check reconciliation.</p>}
       {error && <p className="intake-error" role="alert">{error}</p>}
       {notice && <p className="intake-success" role="status">{notice}</p>}
@@ -132,11 +134,14 @@ export default function FinanceReconciliation({ heading: Heading }: { heading: "
       {report && <ReconciliationSummary totals={report.totals} />}
       {report && (
         <div className="p5-split p5-finance">
-          <section className="intake-group" aria-label="Payments">
-            <h2>Payments</h2>
-            {report.payments.length === 0 && <p>No simulated payments recorded.</p>}
+          <section className="intake-card intake-group" aria-label="Payments">
+            <div className="panel-head panel-head--split">
+              <h2>Payments</h2>
+              <span className="count-pill">{report.payments.length} loaded</span>
+            </div>
+            {report.payments.length === 0 && <EmptyState title="No simulated payments recorded.">Payments appear here once residents check out.</EmptyState>}
             {report.payments.map((entry) => (
-                <article className="intake-card" key={entry.order_id}>
+                <article className="p5-card" key={entry.order_id}>
                   <div className="p5-card-heading">
                     <h3>Order #{entry.order_id} · {entry.apartment_name}</h3>
                     <span className="intake-status">{paymentLabel[entry.payment.status]}</span>
@@ -175,11 +180,14 @@ export default function FinanceReconciliation({ heading: Heading }: { heading: "
               <button type="button" className="staff-outline" disabled={!online || busy} onClick={() => void loadOlder()}>Load older payments</button>
             )}
           </section>
-          <section className="intake-group" aria-label="Reconciliation exceptions">
-            <h2>Reconciliation exceptions</h2>
-            {!report.exceptions.length && <p>No mismatches reported.</p>}
+          <section className="intake-card intake-group" aria-label="Reconciliation exceptions">
+            <div className="panel-head panel-head--split">
+              <h2>Reconciliation exceptions</h2>
+              {report.totals.open_exceptions > 0 && <span className="intake-status intake-status--suspended">{report.totals.open_exceptions} open</span>}
+            </div>
+            {!report.exceptions.length && <EmptyState title="No mismatches reported.">Gateway events that don’t match an order land here.</EmptyState>}
             {report.exceptions.map((exception) => (
-              <article className="intake-card" key={exception.id}>
+              <article className="p5-card" key={exception.id}>
                 <h3>{exception.order_id ? "Order #" + exception.order_id : "Unmatched payment event"}</h3>
                 <p>{exception.reason}</p>
                 <p className="intake-muted">{exception.event_id} · {formatIndiaTime(exception.observed_at)}</p>

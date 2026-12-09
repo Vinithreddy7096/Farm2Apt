@@ -143,7 +143,7 @@ export default function ProcurementPortal({ heading }: { heading: "h1" | "h2" })
               );
             })}
           </section>
-          <section className="intake-card intake-group" aria-label="Supply offers">
+          <section className="intake-card intake-group scroll-panel" aria-label="Supply offers">
             <div className="panel-head">
               <h2>Supply offers</h2>
               <p className="intake-muted">Procurement queue for incoming harvest lots.</p>

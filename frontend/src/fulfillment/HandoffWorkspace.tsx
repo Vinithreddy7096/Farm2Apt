@@ -4,6 +4,7 @@ import { staffError, writeStaff } from "../api/procurement";
 import { formatIndiaTime } from "../campaigns/campaign";
 import { formatWindow } from "../checkout/residentApi";
 import useOnline from "../checkout/useOnline";
+import { EmptyState, PageHead } from "../intake/presentation";
 import { deliveryLine, fulfillmentLabel, type DriverStop } from "./fulfillment";
 
 function HandoffForm({ busy, save }: {
@@ -84,16 +85,21 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
   }
 
   return (
-    <section className="intake p5-workspace" aria-label={title}>
-      <div className="p5-title">
-        <Heading>{title}</Heading>
+    <section className={coordinator ? "intake p5-workspace intake-card panel-section" : "intake p5-workspace"} aria-label={title}>
+      <PageHead heading={Heading} eyebrow={coordinator ? undefined : "Last mile"} title={title} actions={
         <button type="button" className="staff-outline" disabled={!online || busy} onClick={() => void refresh()}>Refresh stops</button>
-      </div>
+      }>{coordinator
+        ? "Orders the driver will hand over at your apartment."
+        : "Hand each household’s order over, confirm the pickup PIN and record proof."}</PageHead>
       {!online && <p role="status">You’re offline. Reconnect before recording a handoff.</p>}
       {error && <p className="intake-error" role="alert">{error}</p>}
       {needsRefresh && <p>Refresh the latest stop status before trying the handoff again.</p>}
       {!stops && !error && online && <p role="status">Checking assigned stops…</p>}
-      {stops?.length === 0 && <p>No stops are assigned.</p>}
+      {stops?.length === 0 && (
+        <EmptyState title="No stops are assigned.">{coordinator
+          ? "Dispatched orders for your apartments appear here on delivery day."
+          : "Stops appear here once the warehouse dispatches today’s orders. Use Refresh stops to check again."}</EmptyState>
+      )}
       <div className="p5-cards">
         {stops?.map((stop) => (
           <article className="intake-card p5-stop" key={stop.order_id}>

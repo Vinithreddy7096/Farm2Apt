@@ -27,15 +27,18 @@ export function OfferSummary({ offer }: { offer: Offer }) {
   );
 }
 
-export function PageHead({ heading, title, eyebrow, children }: {
-  heading: "h1" | "h2"; title: string; eyebrow: string; children?: ReactNode;
+export function PageHead({ heading, title, eyebrow, children, actions }: {
+  heading: "h1" | "h2" | "h3"; title: string; eyebrow?: string; children?: ReactNode; actions?: ReactNode;
 }) {
   const Heading = heading;
   return (
-    <header className="page-head">
-      <p className="eyebrow">{eyebrow}</p>
-      <Heading>{title}</Heading>
-      {children && <p className="page-sub">{children}</p>}
+    <header className={actions ? "page-head page-head--actions" : "page-head"}>
+      <div className="page-head-text">
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <Heading>{title}</Heading>
+        {children && <p className="page-sub">{children}</p>}
+      </div>
+      {actions && <div className="page-head-actions">{actions}</div>}
     </header>
   );
 }
@@ -52,7 +55,7 @@ export function Metric({ label, value, note, tone }: {
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
       <span className="empty-icon" aria-hidden="true">
@@ -60,6 +63,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
       </span>
       <p className="empty-title">{title}</p>
       {children && <p className="intake-muted">{children}</p>}
+      {action && <div className="empty-action">{action}</div>}
     </div>
   );
 }
