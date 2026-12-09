@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { intakeRequest } from "../api/intake";
 import HandoffWorkspace from "../fulfillment/HandoffWorkspace";
+import { EmptyState, PageHead } from "../intake/presentation";
 import { communityError, formatWindow, type AssignedCommunity } from "./community";
 import "./communities.css";
 
@@ -24,12 +25,18 @@ export default function CoordinatorCommunities({ heading: Heading = "h1" }: { he
 
   return (
     <section className="intake" aria-label="Collection handoff">
-      <Heading>Collection handoff</Heading>
+      <PageHead heading={Heading} eyebrow="Apartment coordinator" title="Collection handoff">
+        Delivery windows for the apartments you coordinate and the orders arriving at each one.
+      </PageHead>
       {error && <div className="intake-error"><p role="alert">{error}</p>
         <button type="button" onClick={load}>Retry</button>
       </div>}
       {!communities && !error && <p role="status">Loading your apartment assignments…</p>}
-      {communities?.length === 0 && <p>No approved apartments assigned.</p>}
+      {communities?.length === 0 && (
+        <EmptyState title="No approved apartments assigned.">
+          An operations admin assigns coordinators once an apartment is approved.
+        </EmptyState>
+      )}
       {communities?.map((community) => (
         <section className="intake-card" key={community.id} aria-label={community.name}>
           <ApartmentHeading>{community.name}</ApartmentHeading>

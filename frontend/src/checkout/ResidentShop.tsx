@@ -5,12 +5,18 @@ import ResidentPayment from "../payments/ResidentPayment";
 import {
   CheckoutError, defaultPreferences, formatPaise, formatWindow, shopError, shopRequest,
   type CatalogPack, type Community, type DeliveryWindow, type OrderInput, type OrderQuote,
-  type DeliveryPreferences, type Placement, type ResidentOrder,
+  type DeliveryPreferences, type Placement, type ResidentOrder, type SavedBasket,
 } from "./residentApi";
 import { CartItems, PreferenceFields, ShopNavigation, preferenceSummary, type ShopView } from "./CartParts";
 import OrdersPage, { OrderCard, OrderTimeline, PickupPass } from "./OrdersPage";
-import ShopCatalog from "./ShopCatalog";
+import ShopCatalog, { groupProducts, type CategoryFilter } from "./ShopCatalog";
+import {
+  AccountPage, CategoriesPage, FavoritesPage, HomeShelves, ShopHero, SupportPage, savedDeliveryDefaults, storeDeliveryDefaults,
+} from "./ShopPages";
 import useOnline from "./useOnline";
+import useResidentExtras, { type TicketDraft } from "./useResidentExtras";
+import { EmptyState } from "../intake/presentation";
+import { Icon } from "../landing/icons";
 import "./shop.css";
 
 interface CartLine {
@@ -97,6 +103,43 @@ function OrderTotals({ quote }: { quote: OrderQuote }) {
   );
 }
 
+/** A printable bill for one order, built from the order snapshot. */
+function OrderInvoice({ order, close }: { order: ResidentOrder; close: () => void }) {
+  return (
+    <section className="order-invoice" aria-labelledby={"invoice-" + order.id}>
+      <div className="order-invoice-head">
+        <div>
+          <p className="pickup-eyebrow">Order bill</p>
+          <h3 id={"invoice-" + order.id}>Farm2Apartment · Order #{order.id}</h3>
+          <p className="shop-muted">Placed {formatIndiaTime(order.created_at)} · {order.apartment_name}</p>
+        </div>
+        <div className="shop-buttons">
+          <button type="button" onClick={() => window.print()}><Icon name="download" size={18} /> Print or save as PDF</button>
+          <button type="button" className="shop-link" onClick={close}>Close bill</button>
+        </div>
+      </div>
+      <table className="order-invoice-table">
+        <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead>
+        <tbody>
+          {order.items.map((item) => (
+            <tr key={item.pack_id}>
+              <td>{item.product_name} · {item.name}</td><td>{item.quantity}</td>
+              <td>{formatPaise(item.price_paise)}</td><td>{formatPaise(item.line_total_paise)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr><th scope="row" colSpan={3}>Subtotal</th><td>{formatPaise(order.subtotal_paise)}</td></tr>
+          <tr><th scope="row" colSpan={3}>Delivery</th><td>{formatPaise(order.delivery_fee_paise)}</td></tr>
+          {(order.tracking?.refund_paise ?? 0) > 0 && <tr><th scope="row" colSpan={3}>Refunded</th><td>−{formatPaise(order.tracking!.refund_paise)}</td></tr>}
+          <tr className="order-invoice-total"><th scope="row" colSpan={3}>Order total</th><td>{formatPaise(order.total_paise)}</td></tr>
+        </tfoot>
+      </table>
+      <p className="shop-muted">Delivery {formatWindow(order)}. {order.campaign_id ? "Group-buy order; payment shown under Payment and refunds." : "Regular pilot orders are staged without online payment."}</p>
+    </section>
+  );
+}
+
 const cancelledBy = {
   resident: "You cancelled this order.",
   support: "Support cancelled this order.",
@@ -173,12 +216,22 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
   const [windowRefresh, setWindowRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<ShopView>("shop");
-  const [preferences, setPreferences] = useState<DeliveryPreferences>(defaultPreferences);
+  const [defaults, setDefaults] = useState<DeliveryPreferences>(() => ({ ...defaultPreferences, ...savedDeliveryDefaults() }));
+  const [preferences, setPreferences] = useState<DeliveryPreferences>(defaults);
+  const [category, setCategory] = useState<CategoryFilter>("all");
+  const [openKey, setOpenKey] = useState<string>();
+  const [justPlaced, setJustPlaced] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [basketName, setBasketName] = useState("");
+  const [basketNotice, setBasketNotice] = useState("");
+  const [ticketDraft, setTicketDraft] = useState<TicketDraft>({ category: "missing_item", subject: "", description: "" });
   const inflight = useRef(false);
   const panelHeading = useRef<HTMLHeadingElement>(null);
   const reviewing = quote !== null;
   const orderOpen = order !== null;
   const loaded = catalogReady && history !== null;
+  const extras = useResidentExtras(online, catalogReady && communities.length > 0);
+  const favourites = { ids: extras.favorites, toggle: (id: number) => void extras.toggleFavorite(id) };
   const apartmentCampaigns = campaigns.filter((campaign) => campaign.apartment_id === apartmentId);
   // Cancelled and missed campaigns return the window to regular checkout.
   const windowCampaigns = apartmentCampaigns.filter((campaign) =>
@@ -199,9 +252,67 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
     if (orderOpen) {
       setOrder(null);
       setMessage("");
+      setJustPlaced(false);
+      setInvoiceOpen(false);
     }
+    setOpenKey(undefined);
+    setBasketNotice("");
     setView(next);
     window.scrollTo({ top: 0 });
+  }
+
+  /** Opens a product page from anywhere in the shop. */
+  function openProduct(pack: CatalogPack) {
+    const key = groupProducts(packs).find((group) => group.packs.some((entry) => entry.id === pack.id))?.key;
+    go("shop");
+    setOpenKey(key);
+  }
+
+  function chooseCategory(next: CategoryFilter) {
+    go("shop");
+    setCategory(next);
+    window.requestAnimationFrame(() => document.getElementById("resident-catalog-title")?.scrollIntoView({ block: "start" }));
+  }
+
+  /** Adds a saved basket to the cart, limited to what is listed and in stock today. */
+  function addBasket(basket: SavedBasket) {
+    let missing = 0;
+    const next = cart.map((line) => ({ ...line }));
+    for (const item of basket.items) {
+      const pack = packs.find((entry) => entry.id === item.pack_id);
+      const existing = next.find((line) => line.pack.id === item.pack_id);
+      const wanted = (existing?.quantity ?? 0) + item.quantity;
+      const quantity = Math.min(wanted, pack?.available_packs ?? 0);
+      if (!pack || quantity < wanted) missing += 1;
+      if (!pack || quantity < 1) continue;
+      if (existing) existing.quantity = quantity;
+      else next.push({ pack, quantity });
+    }
+    setCart(next);
+    go("cart");
+    setMessage(missing ? `${missing} ${missing === 1 ? "item is" : "items are"} unavailable or short this week and ${missing === 1 ? "was" : "were"} left out or reduced.` : "");
+    setBasketNotice(`Added “${basket.name}” to your cart.`);
+  }
+
+  async function saveCartAsBasket(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!apartmentId || !cart.length || !basketName.trim()) return;
+    setBasketNotice("");
+    try {
+      const saved = await extras.saveBasket({
+        name: basketName.trim(), apartment_id: apartmentId,
+        items: cart.map(({ pack, quantity }) => ({ pack_id: pack.id, quantity: Math.min(quantity, 20) })),
+      });
+      setBasketName("");
+      setBasketNotice(`Saved “${saved.name}”. Find it under Favourites.`);
+    } catch (error) {
+      setBasketNotice(shopError(error));
+    }
+  }
+
+  function askForHelp(orderId: number) {
+    setTicketDraft({ category: "missing_item", subject: "", description: "", order_id: orderId });
+    go("support");
   }
 
   /** Puts a past basket back in the cart, limited to what is in stock today. */
@@ -359,6 +470,7 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
       setCart([]);
       setQuote(null);
       setOrder(confirmed);
+      setJustPlaced(true);
       setLoadCount((current) => current + 1);
     } catch (error) {
       if (error instanceof CheckoutError && [400, 403, 409].includes(error.status) && (!pending || error.status === 409)) {
@@ -385,6 +497,8 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
     try {
       setOrder(await shopRequest<ResidentOrder>("orders/" + id + "/"));
       setQuote(null);
+      setJustPlaced(false);
+      setInvoiceOpen(false);
     } catch (error) {
       setMessage(shopError(error));
     } finally {
@@ -450,9 +564,18 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
           <button type="button" className="shop-outline" disabled={!online} onClick={() => setLoadCount((current) => current + 1)}>Reload shop</button>
         </div>
       )}
-      {loaded && !communities.length && <p>Ordering is available through an approved apartment community.</p>}
+      {loaded && !communities.length && (
+        <EmptyState title="Join your apartment community to start ordering."
+          action={<a href="/join-community">Join your community</a>}>
+          Ordering is available through an approved apartment community. Ask your coordinator for an invite code, or send a join request.
+        </EmptyState>
+      )}
       {loaded && communities.length > 0 && <ShopNavigation view={shopping ? "shop" : orderOpen ? "orders" : view} count={cartCount} go={go} />}
-      {shopping && apartmentCampaigns.length > 0 && (
+      {loaded && communities.length > 0 && shopping && !openKey && apartment && !windowsLoading && (
+        <ShopHero apartment={apartment.name} nextWindow={nextWindow} orders={() => go("orders")}
+          browse={() => document.getElementById("resident-catalog-title")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+      )}
+      {shopping && !openKey && apartmentCampaigns.length > 0 && (
         <ResidentCampaigns campaigns={apartmentCampaigns} selected={selectedCampaign?.id ?? null} editable={canEdit} choose={(campaign) => {
           setWindowId(campaign.window_id);
           setMessage("");
@@ -468,7 +591,8 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
       {loaded && communities.length > 0 && shopping && (
         <section className="shop-catalog" aria-labelledby="resident-catalog-title">
           <h2 id="resident-catalog-title" tabIndex={-1}>This week&rsquo;s fresh produce</h2>
-          <ShopCatalog packs={packs} cart={cartControls}
+          <ShopCatalog packs={packs} cart={cartControls} category={category} onCategory={setCategory} favourites={favourites}
+            openKey={openKey} onOpen={(key) => { setOpenKey(key); if (!key) window.scrollTo({ top: 0 }); }}
             delivery={nextWindow ? "Delivered " + formatWindow(nextWindow) : "Delivered in your next community slot"} />
           {cartCount > 0 && (
             <div className="shop-cart-bar">
@@ -486,12 +610,36 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
               <h2 id="resident-cart-title" tabIndex={-1} ref={panelHeading}>Your cart</h2>
               {cart.length > 0 && <button type="button" className="cart-clear" disabled={!canEdit} onClick={() => setCart([])}>Clear cart</button>}
             </div>
+            {apartment && (
+              <div className="cart-delivery">
+                <Icon name="pin" size={22} />
+                <div>
+                  <p className="shop-next-label">Delivering to</p>
+                  <p><strong>{apartment.name}</strong></p>
+                  <p className="shop-muted">{nextWindow ? formatWindow(nextWindow) : "No delivery scheduled yet"}</p>
+                </div>
+                {nextWindow && cutoff && <OrderCutoff at={cutoff} key={"cart-" + cutoff} />}
+              </div>
+            )}
             {message && <p className="shop-feedback" role="alert">{message}</p>}
+            {basketNotice && !message && <p className="shop-success" role="status">{basketNotice}</p>}
             {cart.length === 0 ? (
               <div className="cart-empty">
+                <img className="cart-empty-art" src="/landing/join-basket.jpg" alt="" />
                 <p><strong>Your basket is empty</strong></p>
                 <p className="shop-muted">Add fresh fruits and vegetables{nextWindow ? " before the cutoff for " + formatWindow(nextWindow) : ""}.</p>
                 <button type="button" onClick={() => go("shop")}>Browse this week&rsquo;s harvest</button>
+                {history?.some((entry) => entry.status !== "cancelled") && (
+                  <button type="button" className="shop-outline" disabled={!canEdit}
+                    onClick={() => reorder(history.find((entry) => entry.status !== "cancelled")!)}>
+                    <Icon name="repeat" size={18} /> Reorder your last basket
+                  </button>
+                )}
+                {extras.baskets?.filter((entry) => entry.active).slice(0, 2).map((basket) => (
+                  <button key={basket.id} type="button" className="shop-outline" disabled={!canEdit} onClick={() => addBasket(basket)}>
+                    Add &ldquo;{basket.name}&rdquo;
+                  </button>
+                ))}
               </div>
             ) : (
               <CartItems lines={cart} editable={canEdit} change={changeQuantity} available={(pack) => availableById.get(pack.id) ?? 0} />
@@ -509,6 +657,15 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
                 Proceed to checkout
               </button>
               <button type="button" className="shop-link" onClick={() => go("shop")}>← Continue shopping</button>
+              {extras.baskets && apartmentId && (
+                <form className="cart-save-basket" onSubmit={(event) => void saveCartAsBasket(event)}>
+                  <label>Save as weekly basket
+                    <input value={basketName} maxLength={80} required placeholder="e.g., Saturday essentials"
+                      onChange={(event) => setBasketName(event.currentTarget.value)} />
+                  </label>
+                  <button type="submit" className="shop-outline" disabled={!online}>Save basket</button>
+                </form>
+              )}
             </aside>
           )}
         </div>
@@ -544,26 +701,64 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
             )}
             {order && (
               <>
-                <p className="shop-order-status" role="status">{order.status === "staged" ? "Order staged" : "Order cancelled"}</p>
-                {order.tracking && order.status === "staged" && <OrderTimeline tracking={order.tracking} />}
-                <PickupPass order={order} />
-                <OrderTotals quote={order} />
-                {order.preferences && (
-                  <ul className="checkout-preferences" aria-label="Delivery preferences">
-                    {preferenceSummary(order.preferences).map((line) => <li key={line}>{line}</li>)}
-                  </ul>
+                {justPlaced && order.status === "staged" && (
+                  <div className="order-confirmed">
+                    <span className="order-confirmed-icon" aria-hidden="true"><Icon name="checkCircle" size={36} /></span>
+                    <div>
+                      <p className="order-confirmed-title">Order placed. Thank you!</p>
+                      <p className="shop-muted">We&rsquo;ve reserved your produce for {formatWindow(order)}.
+                        {order.campaign_id ? " Complete payment below before the campaign cutoff." : " Track it here or from My orders."}</p>
+                    </div>
+                  </div>
                 )}
-                {order.campaign_state && <p>Campaign status · {campaignLabel[order.campaign_state]}</p>}
-                <OrderCancellation order={order} online={online} key={"cancel-" + order.id + order.status} onCancelled={(next) => {
-                  setOrder(next);
-                  setHistory((current) => current?.map((entry) => entry.id === next.id ? next : entry) ?? current);
-                }} />
-                {order.campaign_id ? (
-                  <ResidentPayment order={order} key={order.id} refreshOrder={() => void showOrder(order.id)} />
-                ) : <p>No payment collected.</p>}
-                <div className="shop-buttons">
-                  <button type="button" className="shop-outline" onClick={() => { setOrder(null); setMessage(""); setView("shop"); }}>Back to shop</button>
+                <p className="shop-order-status" role="status">{order.status === "staged" ? "Order staged" : "Order cancelled"}</p>
+                <div className="order-detail">
+                  <div className="order-detail-main">
+                    {order.tracking && order.status === "staged" && (
+                      <section className="order-detail-card" aria-labelledby={"tracking-" + order.id}>
+                        <h3 id={"tracking-" + order.id}>Live order tracking</h3>
+                        <OrderTimeline tracking={order.tracking} />
+                      </section>
+                    )}
+                    <section className="order-detail-card" aria-labelledby={"items-" + order.id}>
+                      <h3 id={"items-" + order.id}>Order summary</h3>
+                      <OrderTotals quote={order} />
+                    </section>
+                    {order.campaign_state && <p>Campaign status · {campaignLabel[order.campaign_state]}</p>}
+                    <OrderCancellation order={order} online={online} key={"cancel-" + order.id + order.status} onCancelled={(next) => {
+                      setOrder(next);
+                      setHistory((current) => current?.map((entry) => entry.id === next.id ? next : entry) ?? current);
+                    }} />
+                    {order.campaign_id ? (
+                      <ResidentPayment order={order} key={order.id} refreshOrder={() => void showOrder(order.id)} />
+                    ) : <p className="shop-muted">No payment collected.</p>}
+                  </div>
+                  <aside className="order-detail-side">
+                    <section className="order-detail-card" aria-labelledby={"handover-" + order.id}>
+                      <h3 id={"handover-" + order.id}>Delivery</h3>
+                      <p><strong>{order.apartment_name}</strong></p>
+                      <p className="shop-muted">{formatWindow(order)}</p>
+                      {order.preferences && (
+                        <ul className="checkout-preferences" aria-label="Delivery preferences">
+                          {preferenceSummary(order.preferences).map((line) => <li key={line}>{line}</li>)}
+                        </ul>
+                      )}
+                    </section>
+                    <PickupPass order={order} />
+                    <div className="order-detail-actions">
+                      {extras.tickets && (
+                        <button type="button" className="shop-outline" onClick={() => askForHelp(order.id)}>
+                          <Icon name="support" size={18} /> Get help with this order
+                        </button>
+                      )}
+                      <button type="button" className="shop-outline" aria-expanded={invoiceOpen} onClick={() => setInvoiceOpen((value) => !value)}>
+                        <Icon name="receipt" size={18} /> {invoiceOpen ? "Hide bill" : "View bill"}
+                      </button>
+                      <button type="button" className="shop-outline" onClick={() => { setOrder(null); setMessage(""); setJustPlaced(false); setInvoiceOpen(false); setView("shop"); }}>Back to shop</button>
+                    </div>
+                  </aside>
                 </div>
+                {invoiceOpen && <OrderInvoice order={order} close={() => setInvoiceOpen(false)} />}
               </>
             )}
             {!quote && !order && (
@@ -615,6 +810,22 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
                   <legend><span className="checkout-step-number">2</span>Delivery &amp; substitution preferences</legend>
                   <PreferenceFields value={preferences} disabled={!canEdit} change={setPreferences} />
                 </fieldset>
+                <section className="checkout-step checkout-payment" aria-labelledby="checkout-payment-title">
+                  <h3 id="checkout-payment-title"><span className="checkout-step-number">3</span>Payment</h3>
+                  {selectedCampaign ? (
+                    <div className="checkout-pay-option is-selected">
+                      <Icon name="payments" size={22} />
+                      <span><strong>UPI · after you place the order</strong>
+                        Pay from the order page before the campaign cutoff. If the campaign misses its minimum, you&rsquo;re refunded automatically.</span>
+                    </div>
+                  ) : (
+                    <div className="checkout-pay-option is-selected">
+                      <Icon name="checkCircle" size={22} />
+                      <span><strong>No payment due now</strong>
+                        Regular pilot orders are staged with your community. Nothing is charged online for this delivery.</span>
+                    </div>
+                  )}
+                </section>
                 <div className="checkout-summary">
                   <h3>Order summary</h3>
                   {cart.length === 0 && <p>Your cart is empty. Add packs to start your order.</p>}
@@ -641,7 +852,11 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
         </div>
       )}
 
-      {history && shopping && (
+      {loaded && communities.length > 0 && shopping && !openKey && history && (
+        <HomeShelves history={history} packs={packs} cart={cartControls} favourites={extras.favorites} baskets={extras.baskets}
+          open={openProduct} addBasket={addBasket} go={go} />
+      )}
+      {history && shopping && !openKey && (
         <section className="shop-history" aria-labelledby="resident-history-title">
           <div className="cart-head">
             <h2 id="resident-history-title" tabIndex={-1}>Your orders</h2>
@@ -656,7 +871,27 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
         </section>
       )}
       {history && view === "orders" && !reviewing && !orderOpen && (
-        <OrdersPage orders={history} busy={!online || busy || !!pending} open={(id) => void showOrder(id)} reorder={reorder} />
+        <OrdersPage orders={history} busy={!online || busy || !!pending} open={(id) => void showOrder(id)} reorder={reorder}
+          tickets={extras.tickets} help={() => go("support")} />
+      )}
+      {loaded && communities.length > 0 && view === "categories" && !reviewing && !orderOpen && (
+        <CategoriesPage packs={packs} choose={chooseCategory} extras={extras} />
+      )}
+      {loaded && communities.length > 0 && view === "favorites" && !reviewing && !orderOpen && history && (
+        <FavoritesPage packs={packs} history={history} cart={cartControls} extras={extras} go={go}
+          open={(group) => openProduct(group.lead)} addBasket={addBasket} />
+      )}
+      {loaded && view === "account" && !reviewing && !orderOpen && (
+        <AccountPage account={extras.account} communities={communities} ordersCount={history?.length ?? 0} go={go}
+          favouritesCount={extras.favorites?.size} basketsCount={extras.baskets?.length}
+          defaults={defaults} saveDefaults={(value) => {
+            setDefaults(value);
+            storeDeliveryDefaults(value);
+            setPreferences((current) => ({ ...current, handover: value.handover, if_unavailable: value.if_unavailable }));
+          }} />
+      )}
+      {loaded && view === "support" && !reviewing && !orderOpen && (
+        <SupportPage orders={history ?? []} extras={extras} draft={ticketDraft} setDraft={setTicketDraft} />
       )}
     </section>
   );

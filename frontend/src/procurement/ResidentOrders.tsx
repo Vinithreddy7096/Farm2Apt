@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { intakeRequest } from "../api/intake";
 import { formatRate, staffError, writeStaff } from "../api/procurement";
 import OrderSupport from "./OrderSupport";
+import ResidentTickets from "./ResidentTickets";
 
 interface StagedOrder {
   id: number;
@@ -62,6 +63,7 @@ export default function ResidentOrders({ heading: Heading }: { heading: "h1" | "
       {!orders && (error
         ? <button type="button" onClick={() => { setError(""); setLoad((current) => current + 1); }}>Retry</button>
         : <p role="status">Loading resident orders…</p>)}
+      <ResidentTickets />
       {orders?.length === 0 && <p>No resident orders yet.</p>}
       {orders?.map((order) => (
         <article className="intake-card" key={order.id}>

@@ -3,6 +3,7 @@ import { intakeRequest } from "../api/intake";
 import { staffError } from "../api/procurement";
 import { formatIndiaTime } from "../campaigns/campaign";
 import { formatPaise } from "../checkout/residentApi";
+import { EmptyState } from "../intake/presentation";
 
 interface Cycle {
   id: number;
@@ -97,11 +98,14 @@ export default function PilotDashboard() {
   }, [selectedCycle]);
 
   return (
-    <section className="p5-workspace">
-      <h2>Pilot performance</h2>
-      {error && <p role="alert">{error}</p>}
+    <section className="intake p5-workspace intake-card panel-section" aria-labelledby="pilot-performance-title">
+      <div className="panel-head">
+        <h2 id="pilot-performance-title">Pilot performance</h2>
+        <p className="intake-muted">Fill rate, on-time handoffs and contribution for each delivery cycle.</p>
+      </div>
+      {error && <p className="intake-error" role="alert">{error}</p>}
       {!cycles && !error && <p role="status">Loading cycles…</p>}
-      {cycles?.length === 0 && <p>No pilot cycles recorded.</p>}
+      {cycles?.length === 0 && <EmptyState title="No pilot cycles recorded.">Cycle reports appear after the first delivery window closes.</EmptyState>}
       {!!cycles?.length && (
         <div className="p5-form-pair">
           <label>Filter apartment

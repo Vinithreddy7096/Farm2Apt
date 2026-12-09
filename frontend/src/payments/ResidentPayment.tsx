@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { formatIndiaTime } from "../campaigns/campaign";
 import { formatPaise, shopError, shopRequest, type ResidentOrder } from "../checkout/residentApi";
 import useOnline from "../checkout/useOnline";
+import { Icon } from "../landing/icons";
 import { paymentLabel, refundLabel, type PaymentRecord, type Refund, type SimulationScenario } from "./payment";
 
 function RefundList({ refunds }: { refunds: Refund[] }) {
@@ -68,8 +69,17 @@ export default function ResidentPayment({ order, refreshOrder }: { order: Reside
       {!online && <p>You’re offline. Reconnect to check your payment.</p>}
       {!record && !error && online && <p role="status">Checking payment status…</p>}
       {error && <p className="shop-feedback" role="alert">{error}</p>}
+      {open && record && !payment && (
+        <div className="pay-intro">
+          <p className="pay-amount"><small>Payable</small>{formatPaise(order.total_paise)}</p>
+          <p className="shop-muted">Order #{order.id} · UPI through the Farm2Apartment payment gateway{record.simulation_enabled ? " (simulated in this environment)" : ""}.</p>
+        </div>
+      )}
       {payment && (
-        <div className="p5-payment-status" role="status">
+        <div className={"p5-payment-status pay-state pay-state--" + (payment.status === "captured" ? "success" : payment.status === "pending" ? "pending" : "failed")} role="status">
+          <span className="pay-state-icon" aria-hidden="true">
+            {payment.status === "pending" ? <span className="pay-spinner" /> : <Icon name={payment.status === "captured" ? "checkCircle" : "error"} size={28} />}
+          </span>
           <strong>{paymentLabel[payment.status]}</strong>
           <p>{formatPaise(payment.amount_paise)}{payment.captured_at && " · " + formatIndiaTime(payment.captured_at)}</p>
           {confirming && <p>Confirmation is pending. Refresh payment status for the latest result.</p>}

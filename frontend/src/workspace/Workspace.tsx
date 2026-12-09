@@ -30,6 +30,26 @@ const pages: Record<string, WorkspaceDefinition> = {
   finance: { label: "Finance and analytics", Page: FinanceReconciliation },
 };
 
+// Outline icons (24px grid) for the workspace navigation.
+const icons: Record<string, string> = {
+  apartment_operator: "M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M3 21h18M8 8h3M8 12h3M8 16h3",
+  coordinator: "M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8Zm-1-4h18v4H3V4Zm7 8h4",
+  farmer: "M12 21c0-6 3-10 8-11-1 6-4 10-8 11Zm0 0c0-5-2.5-8.5-7-9.5.5 5 3 8.5 7 9.5ZM12 21V9m0 0c0-3 1.5-5 4-6",
+  procurement: "M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 8 2 2 4-4",
+  warehouse: "M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10",
+  resident: "M3 6h2l2.5 10h10L20 9H6.5M9 20h.01M17 20h.01",
+  driver: "M3 7h11v9H3V7Zm11 3h4l3 3v3h-7v-6ZM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  finance: "M4 20V10m6 10V4m6 16v-7m4 7H2",
+};
+
+function NavIcon({ role }: { role: string }) {
+  return (
+    <svg className="workspace-nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d={icons[role]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 interface WorkspaceProps {
   identity: Identity;
   busy: boolean;
@@ -76,7 +96,10 @@ export default function Workspace({ identity, busy, onLogout, children }: Worksp
       <a className="app-skip" href="#workspace-content">Skip to workspace</a>
       <header className="workspace-header">
         <div className="workspace-header-row">
-          <Brand />
+          <div className="workspace-header-brand">
+            <Brand />
+            {current && <span className="workspace-header-label">{pages[current].label}</span>}
+          </div>
           <button className="workspace-signout" type="button" disabled={busy} onClick={onLogout}>Sign out</button>
         </div>
       </header>
@@ -87,7 +110,7 @@ export default function Workspace({ identity, busy, onLogout, children }: Worksp
               <p>Workspaces</p>
               {roles.map((role) => (
                 <a key={role} href={workspacePath(role)} aria-current={current === role ? "page" : undefined} onClick={(event) => follow(event, role)}>
-                  {pages[role].label}
+                  <NavIcon role={role} />{pages[role].label}
                 </a>
               ))}
             </nav>
@@ -118,7 +141,7 @@ export default function Workspace({ identity, busy, onLogout, children }: Worksp
           {roles.filter((role) => role === current || visited.has(role)).map((role) => {
             const { Page } = pages[role];
             return (
-              <div key={role} hidden={role !== current}>
+              <div key={role} hidden={role !== current} className={"workspace-page workspace-page--" + role.replaceAll("_", "-")}>
                 <Page heading="h1" />
                 {role === "finance" && <><Settlements finance /><PilotDashboard /></>}
                 {role === "farmer" && <Settlements />}

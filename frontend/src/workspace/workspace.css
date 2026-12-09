@@ -11,6 +11,26 @@
 }
 
 .workspace-brand { flex: none; }
+.workspace-header-brand { display: flex; align-items: center; gap: .9rem; min-width: 0; }
+.workspace-header-label {
+  padding-left: .9rem;
+  border-left: 1px solid var(--workspace-line);
+  color: var(--workspace-muted);
+  font-family: var(--f2a-font-head);
+  font-size: .95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 40rem) { .workspace-header-label { display: none; } }
+.workspace-page { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); min-width: 0; }
+.workspace-page[hidden] { display: none; }
+/* The supplier workspace is a single reading column, so its settlements share that column. */
+.workspace-page--farmer { max-width: 42rem; width: 100%; margin-inline: auto; }
+.workspace-page--farmer > .intake-farmer { width: 100%; }
+.workspace-page--farmer .metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+.workspace-page--farmer .p5-cards { grid-template-columns: 1fr; }
 /* Narrow phones: smaller logo and button, and wrap instead of overflowing when fonts render wide. */
 @media (max-width: 26rem) {
   .workspace-header-row { flex-wrap: wrap; row-gap: .5rem; padding-block: .5rem; gap: .5rem; }
@@ -169,20 +189,20 @@
   .workspace-picker { display: none; }
   .workspace-nav {
     display: grid;
-    gap: .28rem;
+    gap: .25rem;
     position: sticky;
-    top: 1rem;
-    padding: .9rem .65rem;
-    border: 1px solid var(--f2a-border);
+    top: 5.5rem;
+    padding: 1rem .6rem;
     border-radius: var(--f2a-radius-card);
-    background: var(--f2a-card);
-    box-shadow: var(--f2a-shadow-rest);
-    color: var(--f2a-muted);
+    background: var(--f2a-primary-strong);
+    box-shadow: var(--f2a-shadow-hover);
+    color: rgb(255 255 255 / .82);
   }
-  .workspace-nav p { margin: .1rem .65rem .5rem; font-family: var(--f2a-font-head); font-size: .875rem; font-weight: 700; color: var(--f2a-ink); }
+  .workspace-nav p { margin: .1rem .7rem .55rem; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--f2a-fixed); }
   .workspace-nav a {
     display: flex;
     align-items: center;
+    gap: .7rem;
     min-height: 2.75rem;
     padding: .55rem .75rem;
     border-radius: var(--f2a-radius);
@@ -191,6 +211,8 @@
     font-weight: 600;
     text-decoration: none;
   }
-  .workspace-nav a:hover { background: var(--f2a-canvas); color: var(--f2a-ink); }
-  .workspace-nav a[aria-current] { color: var(--f2a-primary-strong); background: var(--f2a-surface-low); box-shadow: inset 3px 0 0 var(--f2a-primary); }
+  .workspace-nav-icon { flex: none; }
+  .workspace-nav a:hover { background: rgb(255 255 255 / .08); color: #fff; }
+  .workspace-nav a[aria-current] { color: var(--f2a-on-fixed); background: var(--f2a-fixed); }
+  .workspace-nav a:focus-visible { outline-color: var(--f2a-fixed); }
 }

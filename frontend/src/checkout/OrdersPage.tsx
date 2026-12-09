@@ -1,7 +1,9 @@
 import { useState } from "react";
 import QrCode from "../brand/QrCode";
 import { campaignLabel, formatIndiaTime } from "../campaigns/campaign";
-import { formatPaise, formatWindow, type OrderTracking, type ResidentOrder } from "./residentApi";
+import {
+  formatPaise, formatWindow, ticketStatusLabel, type OrderTracking, type ResidentOrder, type SupportTicket,
+} from "./residentApi";
 
 type OrderTab = "active" | "past" | "closed";
 
@@ -141,11 +143,37 @@ export function OrderCard({ order, busy, open, reorder }: {
   );
 }
 
-export default function OrdersPage({ orders, busy, open, reorder }: {
+/** Replies from the support team, newest first, beside the order list. */
+function SupportInbox({ tickets, help }: { tickets: SupportTicket[]; help: () => void }) {
+  const recent = tickets.slice(0, 4);
+  return (
+    <aside className="orders-inbox" aria-labelledby="orders-inbox-title">
+      <div className="cart-head">
+        <h3 id="orders-inbox-title">Support updates</h3>
+        <button type="button" className="shop-link" onClick={help}>Get help</button>
+      </div>
+      {recent.length === 0 ? <p className="shop-muted">Questions about an order? Raise a request and replies appear here.</p> : (
+        <ul className="orders-inbox-list">
+          {recent.map((ticket) => (
+            <li key={ticket.id}>
+              <p><strong>#{ticket.id} · {ticket.subject}</strong></p>
+              <p className="shop-muted">{ticketStatusLabel[ticket.status]} · {formatIndiaTime(ticket.updated_at)}</p>
+              {ticket.response && <p className="ticket-response">{ticket.response}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
+  );
+}
+
+export default function OrdersPage({ orders, busy, open, reorder, tickets = null, help }: {
   orders: ResidentOrder[];
   busy: boolean;
   open: (id: number) => void;
   reorder: (order: ResidentOrder) => void;
+  tickets?: SupportTicket[] | null;
+  help?: () => void;
 }) {
   const groups: Record<OrderTab, ResidentOrder[]> = { active: [], past: [], closed: [] };
   for (const order of orders) groups[orderTab(order)].push(order);
@@ -159,7 +187,8 @@ export default function OrdersPage({ orders, busy, open, reorder }: {
     closed: "Cancelled orders and refunds will appear here.",
   };
   return (
-    <section className="orders-page" aria-labelledby="orders-page-title">
+    <section className={tickets && help ? "orders-page orders-page--inbox" : "orders-page"} aria-labelledby="orders-page-title">
+      <div className="orders-main">
       <h2 id="orders-page-title" tabIndex={-1}>My orders</h2>
       <div className="shop-categories" role="group" aria-label="Order lists">
         {tabs.map(({ id, label }) => (
@@ -171,6 +200,8 @@ export default function OrdersPage({ orders, busy, open, reorder }: {
           {groups[tab].map((order) => <OrderCard key={order.id} order={order} busy={busy} open={open} reorder={reorder} />)}
         </ul>
       )}
+      </div>
+      {tickets && help && <SupportInbox tickets={tickets} help={help} />}
     </section>
   );
 }

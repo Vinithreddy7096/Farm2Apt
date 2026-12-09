@@ -53,7 +53,7 @@ export default function WarehouseReceiving({ heading }: { heading: "h1" | "h2" }
       {error && <div className="intake-error"><p role="alert">{error}</p><button type="button" onClick={loadOrders}>Refresh orders</button></div>}
       {notice && <p role="status" className="intake-success">{notice}</p>}
       <div className="intake-columns">
-        <section className="intake-card intake-group">
+        <section className="intake-card intake-group scroll-panel">
           <div className="panel-head panel-head--split">
             <h2>Issued orders</h2>
             {orders && <span className="count-pill">{orders.length} active</span>}
