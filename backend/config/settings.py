@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "settlements",
     "reporting",
     "operations",
+    "residents",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [

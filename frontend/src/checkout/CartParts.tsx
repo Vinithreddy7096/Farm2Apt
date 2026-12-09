@@ -1,22 +1,32 @@
-import { Icon } from "../landing/icons";
+import { Icon, type IconName } from "../landing/icons";
 import { productImage } from "./ShopCatalog";
 import { formatPaise, type CatalogPack, type DeliveryPreferences } from "./residentApi";
 
-export type ShopView = "shop" | "cart" | "checkout" | "orders";
+export type ShopView = "shop" | "categories" | "cart" | "checkout" | "orders" | "favorites" | "account" | "support";
 
-/** Shop, Cart and Orders: a top tab row on wide screens, a bottom tab bar on phones. */
+const sections: Array<{ view: ShopView; label: string; icon: IconName; phone: boolean }> = [
+  { view: "shop", label: "Home", icon: "home", phone: true },
+  { view: "categories", label: "Categories", icon: "grid", phone: true },
+  { view: "orders", label: "My orders", icon: "receipt", phone: true },
+  { view: "favorites", label: "Favourites", icon: "heartOutline", phone: false },
+  { view: "account", label: "Account", icon: "person", phone: true },
+  { view: "support", label: "Help", icon: "support", phone: false },
+];
+
+/** The shop's sections: a top bar on wide screens, a bottom tab bar on phones. */
 export function ShopNavigation({ view, count, go }: { view: ShopView; count: number; go: (view: ShopView) => void }) {
+  const current = view === "checkout" ? "cart" : view;
   return (
     <nav className="shop-tabs" aria-label="Shop sections">
-      <button type="button" aria-current={view === "shop" ? "page" : undefined} onClick={() => go("shop")}>
-        <Icon name="leaf" size={20} />Shop
-      </button>
-      <button type="button" aria-current={view === "cart" || view === "checkout" ? "page" : undefined} onClick={() => go("cart")}>
+      {sections.map((section) => (
+        <button key={section.view} type="button" className={section.phone ? undefined : "shop-tab--wide"}
+          aria-current={current === section.view ? "page" : undefined} onClick={() => go(section.view)}>
+          <Icon name={section.icon} size={20} />{section.label}
+        </button>
+      ))}
+      <button type="button" className="shop-tab-cart" aria-current={current === "cart" ? "page" : undefined} onClick={() => go("cart")}>
         <Icon name="cart" size={20} />Cart{count > 0 && <span className="shop-tab-count">{count}</span>}
         <span className="sr-only"> ({count} {count === 1 ? "item" : "items"})</span>
-      </button>
-      <button type="button" aria-current={view === "orders" ? "page" : undefined} onClick={() => go("orders")}>
-        <Icon name="receipt" size={20} />Orders
       </button>
     </nav>
   );

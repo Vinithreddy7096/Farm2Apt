@@ -101,18 +101,70 @@ export interface Placement extends OrderInput, Partial<DeliveryPreferences> {
   quote_version: string;
 }
 
+export interface SavedBasket {
+  id: number;
+  name: string;
+  active: boolean;
+  apartment_id: number;
+  apartment_name: string;
+  items: Array<{ pack_id: number; quantity: number; product_name: string; name: string; price_paise: number; available: boolean }>;
+  estimated_total_paise: number;
+  updated_at: string;
+}
+
+export type TicketCategory = "missing_item" | "damaged_item" | "refund" | "delivery" | "cancellation" | "other";
+export type TicketStatus = "open" | "in_review" | "resolved";
+
+export interface SupportTicket {
+  id: number;
+  order_id: number | null;
+  category: TicketCategory;
+  subject: string;
+  description: string;
+  status: TicketStatus;
+  response: string;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+}
+
+export const ticketCategoryLabel: Record<TicketCategory, string> = {
+  missing_item: "Missing item",
+  damaged_item: "Damaged or poor quality item",
+  refund: "Refund or payment",
+  delivery: "Delivery or handover",
+  cancellation: "Cancel an order",
+  other: "Something else",
+};
+
+export const ticketStatusLabel: Record<TicketStatus, string> = { open: "Open", in_review: "In review", resolved: "Resolved" };
+
+export interface ResidentAccount {
+  username: string;
+  name: string;
+  email: string;
+  member_since: string | null;
+  homes: Array<{ apartment_id: number; name: string; locality: string; city: string; tower: string; flat_number: string }>;
+  orders: number;
+  favorites: number;
+  baskets: number;
+}
+
 export class CheckoutError extends Error {
   constructor(public status: number, public code: string, message: string, public quote?: OrderQuote) {
     super(message);
   }
 }
 
-export async function shopRequest<T>(path: string, options?: { body?: object; signal?: AbortSignal }): Promise<T> {
+export async function shopRequest<T>(path: string, options?: {
+  body?: object; signal?: AbortSignal; method?: "PATCH" | "DELETE";
+}): Promise<T> {
   const body = options?.body;
+  const method = options?.method ?? (body ? "POST" : "GET");
   const response = await fetch("/api/v1/" + path, {
     cache: "no-store",
-    method: body ? "POST" : "GET",
-    headers: body ? { "Content-Type": "application/json", "X-CSRFToken": await csrfToken() } : undefined,
+    method,
+    headers: method !== "GET" ? { "Content-Type": "application/json", "X-CSRFToken": await csrfToken() } : undefined,
     body: body ? JSON.stringify(body) : undefined,
     signal: options?.signal,
   });
@@ -131,6 +183,7 @@ export async function shopRequest<T>(path: string, options?: { body?: object; si
     );
   }
 
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 

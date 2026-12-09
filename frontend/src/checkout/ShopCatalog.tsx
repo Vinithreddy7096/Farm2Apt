@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../landing/icons";
 import { formatPaise, type CatalogPack, type ProductCategory } from "./residentApi";
 
 /** Shopfront category order, matching the design's category rail. */
@@ -11,7 +12,14 @@ export const categories: Array<{ id: ProductCategory; label: string }> = [
   { id: "staples", label: "Staples" },
 ];
 
-interface ProductGroup {
+export interface Favourites {
+  ids: Set<number> | null;
+  toggle: (productId: number) => void;
+}
+
+export type CategoryFilter = ProductCategory | "all";
+
+export interface ProductGroup {
   key: string;
   name: string;
   packs: CatalogPack[];
@@ -35,7 +43,7 @@ function savings(pack: CatalogPack) {
   return Math.round((1 - pack.price_paise / pack.mrp_paise) * 100);
 }
 
-function groupProducts(packs: CatalogPack[]): ProductGroup[] {
+export function groupProducts(packs: CatalogPack[]): ProductGroup[] {
   const groups = new Map<string, CatalogPack[]>();
   for (const pack of packs) {
     const key = pack.product_id !== undefined ? "id:" + pack.product_id : "name:" + pack.product_name;
@@ -67,14 +75,29 @@ function Price({ pack }: { pack: CatalogPack }) {
   );
 }
 
-interface CartControls {
+export interface CartControls {
   quantity: (pack: CatalogPack) => number;
   change: (pack: CatalogPack, quantity: number) => void;
   canEdit: boolean;
 }
 
+/** A heart toggle, shown only when favourites are available for this account. */
+export function FavouriteButton({ pack, favourites, className = "shop-heart" }: {
+  pack: CatalogPack; favourites?: Favourites; className?: string;
+}) {
+  if (!favourites?.ids || pack.product_id === undefined) return null;
+  const saved = favourites.ids.has(pack.product_id);
+  return (
+    <button type="button" className={className} aria-pressed={saved}
+      aria-label={(saved ? "Remove " : "Save ") + pack.product_name + (saved ? " from favourites" : " to favourites")}
+      onClick={() => favourites.toggle(pack.product_id!)}>
+      <Icon name={saved ? "heart" : "heartOutline"} size={20} />
+    </button>
+  );
+}
+
 /** The Add button keeps one accessible name whether it reads "+ Add" or "+" in the stepper. */
-function AddControl({ pack, cart, wide = false }: { pack: CatalogPack; cart: CartControls; wide?: boolean }) {
+export function AddControl({ pack, cart, wide = false }: { pack: CatalogPack; cart: CartControls; wide?: boolean }) {
   const count = cart.quantity(pack);
   if (!pack.available_packs) return <span className="shop-sold-out">Sold out</span>;
   const add = (
@@ -94,13 +117,16 @@ function AddControl({ pack, cart, wide = false }: { pack: CatalogPack; cart: Car
   );
 }
 
-function ProductCard({ group, cart, open }: { group: ProductGroup; cart: CartControls; open: (group: ProductGroup) => void }) {
+export function ProductCard({ group, cart, open, favourites }: {
+  group: ProductGroup; cart: CartControls; open: (group: ProductGroup) => void; favourites?: Favourites;
+}) {
   const { lead } = group;
   return (
     <li className={"shop-card" + (lead.available_packs ? "" : " shop-card--sold-out")}>
       <div className="shop-card-media">
         <img src={productImage(lead)} alt="" loading="lazy" />
         {lead.origin && <span className="shop-origin">{lead.origin}</span>}
+        <FavouriteButton pack={lead} favourites={favourites} />
       </div>
       <div className="shop-card-body">
         <div className="shop-badges"><Badges pack={lead} /></div>
@@ -116,13 +142,14 @@ function ProductCard({ group, cart, open }: { group: ProductGroup; cart: CartCon
   );
 }
 
-function ProductDetails({ group, related, cart, delivery, open, close }: {
+function ProductDetails({ group, related, cart, delivery, open, close, favourites }: {
   group: ProductGroup;
   related: ProductGroup[];
   cart: CartControls;
   delivery: string;
   open: (group: ProductGroup) => void;
   close: () => void;
+  favourites?: Favourites;
 }) {
   const [packId, setPackId] = useState(group.lead.id);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -148,7 +175,10 @@ function ProductDetails({ group, related, cart, delivery, open, close }: {
             <Badges pack={pack} />
             {pack.distance_km != null && <span className="shop-badge">{pack.distance_km} km sourced</span>}
           </div>
-          <h2 id="shop-details-title" tabIndex={-1} ref={heading}>{group.name}</h2>
+          <div className="shop-details-title">
+            <h2 id="shop-details-title" tabIndex={-1} ref={heading}>{group.name}</h2>
+            <FavouriteButton pack={pack} favourites={favourites} className="shop-heart shop-heart--inline" />
+          </div>
           <Price pack={pack} />
           {group.packs.length > 1 && (
             <fieldset className="shop-sizes">
@@ -180,7 +210,7 @@ function ProductDetails({ group, related, cart, delivery, open, close }: {
         <section aria-labelledby="shop-related-title" className="shop-related">
           <h3 id="shop-related-title">Related produce</h3>
           <ul className="shop-grid">
-            {related.map((item) => <ProductCard key={item.key} group={item} cart={cart} open={open} />)}
+            {related.map((item) => <ProductCard key={item.key} group={item} cart={cart} open={open} favourites={favourites} />)}
           </ul>
         </section>
       )}
@@ -188,47 +218,93 @@ function ProductDetails({ group, related, cart, delivery, open, close }: {
   );
 }
 
-export default function ShopCatalog({ packs, cart, delivery }: { packs: CatalogPack[]; cart: CartControls; delivery: string }) {
+type Sort = "recommended" | "price-low" | "price-high" | "name";
+
+const filterLabels = { organic: "Organic", graded: "Grade A & above", stock: "In stock" } as const;
+type Filter = keyof typeof filterLabels;
+
+export default function ShopCatalog({ packs, cart, delivery, category, onCategory, favourites, openKey, onOpen }: {
+  packs: CatalogPack[];
+  cart: CartControls;
+  delivery: string;
+  category: CategoryFilter;
+  onCategory: (category: CategoryFilter) => void;
+  favourites?: Favourites;
+  openKey: string | undefined;
+  onOpen: (key: string | undefined) => void;
+}) {
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<ProductCategory | "all">("all");
-  const [openKey, setOpenKey] = useState<string>();
+  const [filters, setFilters] = useState<Set<Filter>>(() => new Set());
+  const [sort, setSort] = useState<Sort>("recommended");
   const products = groupProducts(packs);
   const term = search.trim().toLocaleLowerCase();
   const present = categories.filter(({ id }) => products.some((group) => group.lead.category === id));
   const visible = products.filter((group) =>
     (category === "all" || group.lead.category === category) &&
+    (!filters.has("organic") || group.packs.some((pack) => pack.organic)) &&
+    (!filters.has("graded") || group.packs.some((pack) => pack.grade === "A" || pack.grade === "A+")) &&
+    (!filters.has("stock") || group.packs.some((pack) => pack.available_packs > 0)) &&
     group.packs.some((pack) => [pack.product_name, pack.name, pack.description, pack.origin ?? ""]
       .some((text) => text.toLocaleLowerCase().includes(term))));
+  if (sort === "price-low") visible.sort((a, b) => a.lead.price_paise - b.lead.price_paise);
+  if (sort === "price-high") visible.sort((a, b) => b.lead.price_paise - a.lead.price_paise);
+  if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
   const opened = products.find((group) => group.key === openKey);
 
   if (opened) {
     const related = products.filter((group) => group.key !== opened.key && group.lead.category === opened.lead.category).slice(0, 4);
-    return <ProductDetails key={opened.key} group={opened} related={related} cart={cart} delivery={delivery}
-      open={(group) => setOpenKey(group.key)} close={() => setOpenKey(undefined)} />;
+    return <ProductDetails key={opened.key} group={opened} related={related} cart={cart} delivery={delivery} favourites={favourites}
+      open={(group) => onOpen(group.key)} close={() => onOpen(undefined)} />;
+  }
+
+  function toggle(filter: Filter) {
+    setFilters((current) => {
+      const next = new Set(current);
+      if (next.has(filter)) next.delete(filter); else next.add(filter);
+      return next;
+    });
   }
 
   return (
     <>
       {packs.length === 0 && <p>No packs are listed right now.</p>}
       {packs.length > 0 && (
-        <>
+        <div className="shop-toolbar">
           <label className="shop-search">
             <span className="sr-only">Search produce</span>
+            <Icon name="search" size={20} />
             <input type="search" value={search} placeholder="Search fresh fruits & vegetables…" onChange={(event) => setSearch(event.currentTarget.value)} />
           </label>
           {present.length > 1 && (
             <div className="shop-categories" role="group" aria-label="Categories">
-              <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All</button>
+              <button type="button" aria-pressed={category === "all"} onClick={() => onCategory("all")}>All</button>
               {present.map(({ id, label }) => (
-                <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>
+                <button key={id} type="button" aria-pressed={category === id} onClick={() => onCategory(id)}>{label}</button>
               ))}
             </div>
           )}
-        </>
+          <div className="shop-refine">
+            <div className="shop-filters" role="group" aria-label="Filters">
+              {(Object.keys(filterLabels) as Filter[]).map((filter) => (
+                <button key={filter} type="button" aria-pressed={filters.has(filter)} onClick={() => toggle(filter)}>{filterLabels[filter]}</button>
+              ))}
+            </div>
+            <label className="shop-sort">
+              Sort by
+              <select value={sort} onChange={(event) => setSort(event.currentTarget.value as Sort)}>
+                <option value="recommended">Recommended</option>
+                <option value="price-low">Price: low to high</option>
+                <option value="price-high">Price: high to low</option>
+                <option value="name">Name</option>
+              </select>
+            </label>
+          </div>
+          <p className="shop-count" role="status">{visible.length} {visible.length === 1 ? "product" : "products"}</p>
+        </div>
       )}
       {packs.length > 0 && visible.length === 0 && <p role="status">No packs match your search.</p>}
       <ul className="shop-grid">
-        {visible.map((group) => <ProductCard key={group.key} group={group} cart={cart} open={(next) => setOpenKey(next.key)} />)}
+        {visible.map((group) => <ProductCard key={group.key} group={group} cart={cart} favourites={favourites} open={(next) => onOpen(next.key)} />)}
       </ul>
     </>
   );
