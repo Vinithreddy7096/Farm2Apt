@@ -37,6 +37,7 @@ def payment_data(payment):
         "expires_at": timestamp(payment.expires_at),
         "eligible_for_qualification": payment.eligible_for_qualification,
         "provider_payment_id": payment.provider_payment_id,
+        "provider": payment.provider,
     }
 
 

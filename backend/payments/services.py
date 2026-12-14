@@ -1,8 +1,9 @@
 import hashlib
 import hmac
 import logging
+from dataclasses import dataclass
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.db import transaction
@@ -14,6 +15,7 @@ from campaigns.models import Campaign
 from communities.access import eligible_apartments
 from orders.models import Order
 
+from . import razorpay as gateway
 from .models import (
     PaymentAttempt,
     ProviderEvent,
@@ -35,8 +37,23 @@ class PaymentConflict(Exception):
     pass
 
 
+class InvalidCheckout(Exception):
+    """The browser's checkout result failed signature verification."""
+
+
+@dataclass(frozen=True)
+class GatewayReceipt:
+    provider_refund_id: str
+    amount_paise: int
+    currency: str
+
+
 def simulation_enabled():
     return getattr(settings, "PAYMENT_SIMULATION_ENABLED", settings.LOCAL)
+
+
+def payments_enabled():
+    return gateway.enabled() or simulation_enabled()
 
 
 def valid_webhook_signature(body, signature):
@@ -81,12 +98,23 @@ def start_payment(order_id):
     if not _payable(campaign, order, now):
         raise PaymentConflict("Payment requires an active checkout in an open campaign.")
     public_id = uuid4()
+    expires_at = min(now + ATTEMPT_LIFETIME, campaign.cutoff_at)
+    if gateway.enabled():
+        # The Razorpay order fixes the amount the customer can pay. The receipt is unique per attempt.
+        remote = gateway.create_order(order.total_paise, public_id.hex, {"order": str(order.pk), "attempt": str(public_id)})
+        if (remote.get("amount"), remote.get("currency")) != (order.total_paise, "INR") or not remote.get("id"):
+            raise gateway.GatewayError("Razorpay returned an order that does not match this checkout.")
+        attempt = PaymentAttempt.objects.create(
+            order=order, public_id=public_id, provider=PaymentAttempt.Provider.RAZORPAY,
+            provider_payment_id=remote["id"], amount_paise=order.total_paise, expires_at=expires_at,
+        )
+        return attempt, True
     attempt = PaymentAttempt.objects.create(
         order=order,
         public_id=public_id,
         provider_payment_id=f"sim_pay_{public_id.hex}",
         amount_paise=order.total_paise,
-        expires_at=min(now + ATTEMPT_LIFETIME, campaign.cutoff_at),
+        expires_at=expires_at,
     )
     SimulatedIntent.objects.create(payment=attempt)
     return attempt, True
@@ -104,7 +132,7 @@ def _late_capture_refund(order, payment):
     enqueue_refund(order, "order-cancelled", payment.amount_paise, "Ineligible payment capture")
 
 
-def _apply_capture(campaign, order, payment):
+def _apply_capture(campaign, order, payment, gateway_payment_id=""):
     now = timezone.now()
     eligible = (
         payment.status == PaymentAttempt.Status.PENDING
@@ -114,7 +142,8 @@ def _apply_capture(campaign, order, payment):
     payment.status = PaymentAttempt.Status.CAPTURED
     payment.captured_at = now
     payment.eligible_for_qualification = eligible
-    payment.save(update_fields=["status", "captured_at", "eligible_for_qualification"])
+    payment.gateway_payment_id = gateway_payment_id
+    payment.save(update_fields=["status", "captured_at", "eligible_for_qualification", "gateway_payment_id"])
     if eligible:
         from notifications.services import queue_order_update
         queue_order_update(order, "payment_confirmed")
@@ -156,8 +185,12 @@ def apply_provider_event(payload):
     elif payment.status == PaymentAttempt.Status.CAPTURED:
         record.reason = "The capture was already recorded."
     elif payload["status"] == "captured":
-        _apply_capture(campaign, order, payment)
+        _apply_capture(campaign, order, payment, payload.get("gateway_payment_id", ""))
         record.status = ProviderEvent.Status.APPLIED
+    elif payload["status"] == "failed" and payment.provider == PaymentAttempt.Provider.RAZORPAY:
+        # Razorpay Checkout lets the customer try again on the same order, and a failure can even be
+        # followed by a capture. The payment window, not one failed try, decides the outcome.
+        record.reason = "A failed Razorpay try; the customer can retry until the payment window closes."
     elif payload["status"] == "failed" and payment.status == PaymentAttempt.Status.PENDING:
         payment.status = PaymentAttempt.Status.FAILED
         payment.save(update_fields=["status"])
@@ -266,13 +299,13 @@ def _finish_refund(refund, receipt):
 
 
 @transaction.atomic
-def _retry_refund(refund):
+def _retry_refund(refund, error="The simulated gateway did not confirm the refund."):
     _, _, payment = _lock_payment_context(refund.payment.order_id)
     intent = Refund.objects.select_for_update().get(pk=refund.pk, payment=payment)
     if intent.status != Refund.Status.PENDING:
         return
     intent.attempt_count += 1
-    intent.last_error = "The simulated gateway did not confirm the refund."
+    intent.last_error = error[:240]
     if intent.attempt_count >= REFUND_RETRY_LIMIT:
         intent.status = Refund.Status.EXCEPTION
     else:
@@ -288,6 +321,9 @@ def _reconcile_refund(refund_id):
     if not claimed:
         return
     refund = Refund.objects.select_related("payment").get(pk=refund_id)
+    if refund.payment.provider == PaymentAttempt.Provider.RAZORPAY:
+        _reconcile_razorpay_refund(refund)
+        return
     try:
         receipt = SimulatedRefundReceipt.objects.filter(refund=refund).first()
         if receipt is None:
@@ -307,19 +343,16 @@ def _isolated(task, item):
 
 
 def sweep_payments():
-    if not simulation_enabled():
-        return
-    unresolved_captures = Q(
-        status=SimulatedIntent.Status.CAPTURED,
-        payment__status__in=[PaymentAttempt.Status.PENDING, PaymentAttempt.Status.FAILED, PaymentAttempt.Status.TIMED_OUT],
-    )
-    unresolved_failures = Q(status=SimulatedIntent.Status.FAILED, payment__status=PaymentAttempt.Status.PENDING)
-    intents = (
-        SimulatedIntent.objects.filter(unresolved_captures | unresolved_failures)
-        .select_related("payment").order_by("updated_at", "pk")[:SWEEP_BATCH_SIZE]
-    )
-    for intent in intents:
-        _isolated(apply_provider_event, _intent_event(intent))
+    if simulation_enabled():
+        _sweep_simulated_intents()
+    if gateway.enabled():
+        # Catch captures whose webhook and browser confirmation both went missing, before expiry runs.
+        settled = timezone.now() - timedelta(seconds=30)
+        waiting = PaymentAttempt.objects.filter(
+            provider=PaymentAttempt.Provider.RAZORPAY, status=PaymentAttempt.Status.PENDING, created_at__lte=settled,
+        ).order_by("created_at", "pk")[:SWEEP_BATCH_SIZE]
+        for attempt in waiting:
+            _isolated(_reconcile_razorpay_attempt, attempt)
 
     pending = PaymentAttempt.objects.filter(
         status=PaymentAttempt.Status.PENDING, expires_at__lte=timezone.now(),
@@ -332,6 +365,20 @@ def sweep_payments():
     ).order_by("next_retry_at", "pk")
     for refund_id in refunds.values_list("pk", flat=True)[:SWEEP_BATCH_SIZE]:
         _isolated(_reconcile_refund, refund_id)
+
+
+def _sweep_simulated_intents():
+    unresolved_captures = Q(
+        status=SimulatedIntent.Status.CAPTURED,
+        payment__status__in=[PaymentAttempt.Status.PENDING, PaymentAttempt.Status.FAILED, PaymentAttempt.Status.TIMED_OUT],
+    )
+    unresolved_failures = Q(status=SimulatedIntent.Status.FAILED, payment__status=PaymentAttempt.Status.PENDING)
+    intents = (
+        SimulatedIntent.objects.filter(unresolved_captures | unresolved_failures)
+        .select_related("payment").order_by("updated_at", "pk")[:SWEEP_BATCH_SIZE]
+    )
+    for intent in intents:
+        _isolated(apply_provider_event, _intent_event(intent))
 
 
 @transaction.atomic
@@ -366,3 +413,141 @@ def resolve_event_exception(event_id, actor, reason):
     event.resolution_reason = reason
     event.save(update_fields=["resolved_at", "resolved_by", "resolution_reason"])
     return event
+
+
+# --- Razorpay -------------------------------------------------------------------------------------
+# Razorpay reports payments in three ways: the browser's signed checkout result, signed webhooks, and
+# the sweep's own lookups. All three become the same normalised event, so whichever arrives first
+# applies it and the others are recognised as the same event.
+
+RAZORPAY_REFUND_POLL = timedelta(minutes=5)
+
+
+def _razorpay_event(attempt_id, entity, status):
+    return {
+        "event_id": f"rzp_{entity['id']}_{status}",
+        "attempt_id": attempt_id,
+        "payment_id": entity.get("order_id") or "",
+        "order_id": None,
+        "amount_paise": entity.get("amount"),
+        "currency": entity.get("currency"),
+        "status": status,
+        "gateway_payment_id": entity["id"],
+    }
+
+
+def apply_razorpay_payment(entity):
+    """Applies a Razorpay payment entity. Authorized and created payments wait for capture."""
+    status = {"captured": "captured", "refunded": "captured", "failed": "failed"}.get(entity.get("status"))
+    if status is None or not str(entity.get("id", "")).startswith("pay_"):
+        return None
+    attempt = PaymentAttempt.objects.filter(
+        provider=PaymentAttempt.Provider.RAZORPAY, provider_payment_id=entity.get("order_id") or "",
+    ).only("public_id", "order_id").first()
+    if attempt is None:
+        with transaction.atomic():
+            record, created = _record_event(_razorpay_event("", entity, status), None)
+            if created:
+                record.status = ProviderEvent.Status.EXCEPTION
+                record.reason = "A Razorpay payment arrived for an order this app did not create."
+                record.save(update_fields=["status", "reason"])
+        return record
+    payload = _razorpay_event(str(attempt.public_id), entity, status)
+    payload["order_id"] = attempt.order_id
+    return apply_provider_event(payload)
+
+
+def confirm_checkout(order_id, payment_id, signature):
+    """Accepts the browser's checkout result only with a valid signature, then re-reads the payment."""
+    attempt = PaymentAttempt.objects.filter(order_id=order_id, provider=PaymentAttempt.Provider.RAZORPAY).first()
+    if attempt is None:
+        raise PaymentConflict("This order has no Razorpay payment to confirm.")
+    # Verify against our own stored Razorpay order id, never one supplied by the browser.
+    if not gateway.valid_checkout_signature(attempt.provider_payment_id, payment_id, signature):
+        raise InvalidCheckout("The payment confirmation could not be verified.")
+    entity = gateway.fetch_payment(payment_id)
+    if entity.get("order_id") != attempt.provider_payment_id:
+        raise InvalidCheckout("The payment belongs to a different order.")
+    apply_razorpay_payment(entity)
+
+
+def _reconcile_razorpay_attempt(attempt):
+    for entity in gateway.order_payments(attempt.provider_payment_id):
+        if entity.get("status") in ("captured", "refunded"):
+            apply_razorpay_payment(entity)
+            return
+
+
+def handle_razorpay_webhook(data):
+    event = data.get("event", "")
+    payload = data.get("payload") or {}
+    if event in ("payment.captured", "payment.failed", "order.paid"):
+        entity = (payload.get("payment") or {}).get("entity")
+        if isinstance(entity, dict):
+            apply_razorpay_payment(entity)
+    elif event in ("refund.processed", "refund.failed"):
+        entity = (payload.get("refund") or {}).get("entity")
+        if isinstance(entity, dict):
+            apply_razorpay_refund(entity)
+
+
+def _refund_for_receipt(receipt):
+    try:
+        public_id = UUID(hex=str(receipt or ""))
+    except ValueError:
+        return None
+    return Refund.objects.select_related("payment").filter(public_id=public_id).first()
+
+
+def apply_razorpay_refund(entity):
+    refund = _refund_for_receipt(entity.get("receipt"))
+    if refund is None or refund.payment.provider != PaymentAttempt.Provider.RAZORPAY:
+        return
+    _settle_razorpay_refund(refund, entity)
+
+
+def _settle_razorpay_refund(refund, entity):
+    status = entity.get("status")
+    if status == "processed":
+        _finish_refund(refund, GatewayReceipt(entity["id"], entity.get("amount"), entity.get("currency")))
+    elif status == "failed":
+        _fail_refund(refund, "Razorpay could not process the refund.")
+    else:
+        _defer_refund(refund)
+
+
+@transaction.atomic
+def _fail_refund(refund, error):
+    _, _, payment = _lock_payment_context(refund.payment.order_id)
+    intent = Refund.objects.select_for_update().get(pk=refund.pk, payment=payment)
+    if intent.status == Refund.Status.PENDING:
+        intent.status = Refund.Status.EXCEPTION
+        intent.last_error = error
+        intent.save(update_fields=["status", "last_error"])
+
+
+@transaction.atomic
+def _defer_refund(refund):
+    # Razorpay accepted the refund and is still processing it: check again later without counting a failure.
+    _, _, payment = _lock_payment_context(refund.payment.order_id)
+    intent = Refund.objects.select_for_update().get(pk=refund.pk, payment=payment)
+    if intent.status == Refund.Status.PENDING:
+        intent.next_retry_at = timezone.now() + RAZORPAY_REFUND_POLL
+        intent.save(update_fields=["next_retry_at"])
+
+
+def _reconcile_razorpay_refund(refund):
+    payment = refund.payment
+    receipt = refund.public_id.hex
+    try:
+        if not payment.gateway_payment_id:
+            raise gateway.GatewayError("The captured Razorpay payment id is missing.")
+        found = next((item for item in gateway.payment_refunds(payment.gateway_payment_id)
+                      if item.get("receipt") == receipt), None)
+        if found is None:
+            found = gateway.create_refund(payment.gateway_payment_id, refund.amount_paise, receipt,
+                                          {"order": str(payment.order_id), "reason": refund.reason[:200]})
+    except gateway.GatewayError as error:
+        _retry_refund(refund, str(error))
+        return
+    _settle_razorpay_refund(refund, found)

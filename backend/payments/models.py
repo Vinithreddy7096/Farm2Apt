@@ -13,9 +13,17 @@ class PaymentAttempt(models.Model):
         FAILED = "failed", "Failed"
         TIMED_OUT = "timed_out", "Timed out"
 
+    class Provider(models.TextChoices):
+        SIMULATED = "simulated", "Simulated"
+        RAZORPAY = "razorpay", "Razorpay"
+
     order = models.OneToOneField("orders.Order", on_delete=models.PROTECT, related_name="payment")
     public_id = models.UUIDField(default=uuid4, unique=True, editable=False)
+    provider = models.CharField(max_length=9, choices=Provider, default=Provider.SIMULATED)
+    # The provider's reference for this attempt: a simulated id, or the Razorpay order id (order_...).
     provider_payment_id = models.CharField(max_length=100, unique=True)
+    # Razorpay's id for the payment that was captured (pay_...); refunds are issued against it.
+    gateway_payment_id = models.CharField(max_length=100, blank=True)
     amount_paise = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3, default="INR")
     status = models.CharField(max_length=9, choices=Status, default=Status.PENDING)
