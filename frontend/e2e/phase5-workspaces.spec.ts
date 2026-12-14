@@ -284,3 +284,53 @@ test("procurement can cancel a qualified campaign with a reason", async ({ page 
   await expect(page.getByText("Campaign cancelled.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel campaign" })).toHaveCount(0);
 });
+
+test("driver confirms a lobby drop-off without completing collection", async ({ page }) => {
+  const stop = {
+    order_id: order.id, apartment_name: order.apartment_name, starts_at: window.starts_at, ends_at: window.ends_at,
+    state: "dispatched", items: [], handoff_at: null, verified_collection: true, drop_off_at: null,
+    delivery: { handover: "lobby", handover_note: "", if_unavailable: "refund", flat: "" },
+  };
+  await mockApi(page, "driver", (resource, route) => {
+    if (resource === "driver/stops/") return route.fulfill({ json: { stops: [stop] } });
+    if (resource === "driver/stops/19/drop-off/") {
+      expect(route.request().method()).toBe("POST");
+      return route.fulfill({ json: { ...stop, drop_off_at: order.created_at } });
+    }
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto("/workspaces/driver");
+  await page.getByRole("button", { name: "Confirm apartment drop-off" }).click({ timeout: 4000 });
+  await expect(page.getByText("Awaiting resident pickup")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Verify collection" })).toHaveCount(0);
+});
+
+test("coordinator can enter a leading-zero PIN when camera access is denied", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "BarcodeDetector", { value: class {} });
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+    });
+  });
+  const stop = {
+    order_id: order.id, apartment_name: order.apartment_name, starts_at: window.starts_at, ends_at: window.ends_at,
+    state: "dispatched", items: [], handoff_at: null, verified_collection: true, drop_off_at: order.created_at,
+    delivery: { handover: "security", handover_note: "", if_unavailable: "refund", flat: "" },
+  };
+  await mockApi(page, "coordinator", (resource, route) => {
+    if (resource === "coordinator/communities/") return route.fulfill({ json: { communities: [] } });
+    if (resource === "coordinator/handoffs/") return route.fulfill({ json: { stops: [stop] } });
+    if (resource === "coordinator/handoffs/19/handoff/") {
+      expect(route.request().postDataJSON()).toMatchObject({ outcome: "delivered", method: "pin", credential: "000472" });
+      return route.fulfill({ json: { ...stop, state: "delivered", handoff_at: order.created_at } });
+    }
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto("/workspaces/coordinator");
+  await page.getByRole("button", { name: "Scan collection QR" }).click();
+  await expect(page.getByText(/Camera access is unavailable/)).toBeVisible();
+  await page.getByRole("button", { name: "Close camera" }).click();
+  await page.getByLabel(/six-digit collection PIN/).fill("000472");
+  await page.getByRole("button", { name: "Verify collection" }).click();
+  await expect(page.getByText("Handoff complete")).toBeVisible();
+});

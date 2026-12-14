@@ -1,6 +1,7 @@
 from datetime import UTC
 
 from django.utils import timezone
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import Order
@@ -122,7 +123,9 @@ def order_data(order, resident=False):
         "tracking": tracking_data(order),
     }
     # Only the resident sees the handover PIN, and only while the crate is still on its way.
-    if resident and order.status == "staged" and data["tracking"]["state"] not in ("delivered", "failed"):
+    if resident and settings.VERIFIED_COLLECTION and data["tracking"]["state"] == "dispatched":
+        data["collection_available"] = True
+    if resident and not settings.VERIFIED_COLLECTION and order.status == "staged" and data["tracking"]["state"] not in ("delivered", "failed"):
         data["pickup_pin"] = order.pickup_pin
     if order.campaign_id:
         data.update(campaign_id=order.campaign_id, campaign_state=order.campaign.state,

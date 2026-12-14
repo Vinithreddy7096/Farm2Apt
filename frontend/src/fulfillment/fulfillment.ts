@@ -75,5 +75,7 @@ export interface WarehouseQueue {
 }
 
 export interface DriverStop extends Handoff {
+  verified_collection?: boolean;
+  drop_off_at?: string | null;
   items: Array<{ product_name: string; name: string; quantity: number }>;
 }
