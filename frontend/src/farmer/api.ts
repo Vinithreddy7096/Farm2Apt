@@ -119,7 +119,7 @@ export interface Adjustment {
   resolved_at: string | null;
 }
 
-export type Stage = "new" | "accepted" | "ready" | "received" | "settled" | "declined";
+export type Stage = "new" | "accepted" | "ready" | "collected" | "received" | "settled" | "declined";
 
 export interface FarmerOrder {
   id: number;
@@ -146,6 +146,11 @@ export interface FarmerOrder {
   quality: { accepted: string; rejected: string; held: string; receipts: QualityReceipt[] };
   settlements: OrderSettlement[];
   adjustments: Adjustment[];
+  /** The driver's farm-gate collection, once procurement assigns a pickup driver. */
+  pickup?: {
+    driver: string; arrived_at: string | null; picked_up_at: string | null; lot_code: string | null;
+    crates: number | null; net_weight_kg: string | null; hub_drop_off_at: string | null;
+  } | null;
   events: Array<{ action: string; created_at: string; before?: Record<string, unknown>; after?: Record<string, unknown> }>;
 }
 

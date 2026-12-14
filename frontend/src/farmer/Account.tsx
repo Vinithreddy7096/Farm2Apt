@@ -295,7 +295,7 @@ export function CropCalendar() {
             return (
               <div role="row" className="fm-calendar-row" key={name}>
                 <span role="rowheader"><strong>{name}</strong><span className="fm-muted">{plot ? `${plot.farm} · ${Number(plot.acres)} ac` : "Listed produce"}</span>
-                  <Link className="fm-link fm-small" to={`produce/new?crop=${encodeURIComponent(name)}`} onClick={(event) => { event.preventDefault(); window.history.pushState(null, "", `/workspaces/farmer/produce/new?crop=${encodeURIComponent(name)}`); go("produce/new", { replace: true }); }}>Schedule</Link>
+                  <Link className="fm-link fm-small" to={`produce/new?crop=${encodeURIComponent(name)}`}>Schedule</Link>
                 </span>
                 {month.weeks.map((week) => {
                   const harvest = lots.filter((offer) => overlaps(offer.harvest_start, offer.harvest_end, week));

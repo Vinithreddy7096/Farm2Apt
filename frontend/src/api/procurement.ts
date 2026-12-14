@@ -15,6 +15,7 @@ export interface ReceivingOrder {
   supplier_response: "pending" | "accepted" | "declined";
   ready_at: string | null;
   crates: number | null;
+  pickup?: import("../fulfillment/DriverPanels").PickupSummary | null;
 }
 export interface OrderAdjustment {
   id: number;

@@ -1,3 +1,4 @@
+import { PickupDriver } from "../fulfillment/DriverPanels";
 import { useEffect, useState, type FormEvent } from "react";
 import { intakeRequest, type StaffOffer } from "../api/intake";
 import { formatRate, orderPath, ordersPath, parseRate, staffError, writeStaff, type Order } from "../api/procurement";
@@ -200,6 +201,10 @@ export default function PurchaseOrders({ heading }: { heading: "h1" | "h2" }) {
                   <div><dt>Pickup</dt><dd>{order.pickup_at ? new Date(order.pickup_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Not scheduled"}</dd></div>
                   {order.ready_at && <div><dt>Ready at farm gate</dt><dd>{new Date(order.ready_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{order.crates ? ` · ${order.crates} crates` : ""}</dd></div>}
                 </dl>
+                {order.status === "issued" && (
+                  <PickupDriver orderId={order.id} pickup={order.pickup} disabled={order.supplier_response === "declined" || order.received_quantity !== "0.000"}
+                    onAssigned={() => void load()} />
+                )}
                 {order.received_quantity === "0.000" && order.supplier_response !== "declined" && (
                   <form className="p5-form-pair" key={`pickup-${order.id}-${order.pickup_at}`} onSubmit={(event) => {
                     event.preventDefault();

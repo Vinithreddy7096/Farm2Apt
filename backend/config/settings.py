@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "operations",
     "residents",
     "farmers",
+    "logistics",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [

@@ -1,7 +1,7 @@
 export function workspaceFromPath() {
-  // The farmer workspace has its own pages beneath its path, e.g. /workspaces/farmer/orders/12.
+  // The farmer and driver workspaces have their own pages beneath its path, e.g. /workspaces/farmer/orders/12.
   const match = /^\/workspaces\/([a-z]+(?:-[a-z]+)*)\/?$/.exec(window.location.pathname)
-    ?? /^\/workspaces\/(farmer)\/[a-z0-9/-]+\/?$/.exec(window.location.pathname);
+    ?? /^\/workspaces\/(farmer|driver)\/[a-z0-9/-]+\/?$/.exec(window.location.pathname);
   return match ? match[1].replaceAll("-", "_") : null;
 }
 

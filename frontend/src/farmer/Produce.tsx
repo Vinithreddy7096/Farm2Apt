@@ -543,8 +543,7 @@ export function VoiceSupply({ application }: { application: Application }) {
     if (parsed.quantity) params.set("quantity", parsed.quantity);
     if (parsed.price) params.set("price", parsed.price);
     if (parsed.date) params.set("date", parsed.date);
-    window.history.pushState(null, "", `/workspaces/farmer/produce/new?${params}`);
-    go("produce/new", { replace: true });
+    go(`produce/new?${params}`);
   }
 
   return (

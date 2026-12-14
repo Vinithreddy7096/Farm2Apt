@@ -69,3 +69,7 @@
 .staff-application h4 { margin: .25rem 0 0; font-family: var(--f2a-font-head); }
 .staff-photos { display: flex; flex-wrap: wrap; gap: .5rem; }
 .staff-photos img { width: 7rem; height: 5.25rem; object-fit: cover; border-radius: var(--f2a-radius); border: 1px solid var(--f2a-border); }
+
+/* Coordinator handover code shown to the driver */
+.handover-code { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.handover-code strong { font-family: var(--f2a-font-head); font-size: 2rem; letter-spacing: .3em; color: var(--f2a-primary); }

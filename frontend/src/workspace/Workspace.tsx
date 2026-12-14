@@ -3,9 +3,9 @@ import type { Identity } from "../api/session";
 import ResidentShop from "../checkout/ResidentShop";
 import CoordinatorCommunities from "../communities/CoordinatorCommunities";
 import StaffCommunities from "../communities/StaffCommunities";
+import DriverApp from "../driver/DriverApp";
 import FarmerApp from "../farmer/FarmerApp";
 import { PayoutAccountsReview, SupplierTickets } from "../intake/StaffFarmers";
-import HandoffWorkspace from "../fulfillment/HandoffWorkspace";
 import FinanceReconciliation from "../payments/FinanceReconciliation";
 import ProcurementWorkspace from "../procurement/ProcurementWorkspace";
 import WarehouseWorkspace from "../warehouse/WarehouseWorkspace";
@@ -27,7 +27,7 @@ const pages: Record<string, WorkspaceDefinition> = {
   procurement: { label: "Procurement", Page: ProcurementWorkspace },
   warehouse: { label: "Warehouse receipts", Page: WarehouseWorkspace },
   resident: { label: "Resident workspace", Page: ResidentShop },
-  driver: { label: "Delivery stops", Page: HandoffWorkspace },
+  driver: { label: "Driver", Page: DriverApp },
   finance: { label: "Finance and analytics", Page: FinanceReconciliation },
 };
 

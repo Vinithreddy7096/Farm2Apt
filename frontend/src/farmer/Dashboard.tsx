@@ -32,7 +32,7 @@ export default function Dashboard({ application }: { application: Application })
   const listed = (offers.data ?? []).filter((offer) => ["submitted", "reviewed"].includes(offer.state) && !offer.purchase_order_id);
   const all = orders.data ?? [];
   const waiting = all.filter((order) => order.stage === "new");
-  const active = all.filter((order) => ["accepted", "ready", "received"].includes(order.stage));
+  const active = all.filter((order) => ["accepted", "ready", "collected", "received"].includes(order.stage));
   const supplied = sumBy(all, (order) => order.unit === "kg" ? Number(order.quality.accepted) : 0);
   const pending = sumBy((settlements.data ?? []).filter((row) => row.status !== "paid"), (row) => row.total_paise);
   const paid = sumBy((settlements.data ?? []).filter((row) => row.status === "paid"), (row) => row.total_paise);

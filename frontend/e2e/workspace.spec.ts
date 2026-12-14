@@ -14,16 +14,16 @@ test("a desktop account switches between only its assigned workspaces", async ({
     await expect(page).toHaveURL(/\/workspaces\/driver$/);
     const nav = page.getByRole("navigation", { name: "Workspaces" });
     await expect(nav.getByRole("link")).toHaveCount(2);
-    await expect(page.getByRole("heading", { name: "Delivery stops", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Today's tasks", level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Finance and analytics" })).toHaveCount(0);
     await nav.getByRole("link", { name: "Finance and analytics" }).click();
     await expect(page).toHaveURL(/\/workspaces\/finance$/);
     await expect(page.getByRole("heading", { name: "Finance and analytics", level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Delivery stops" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Today's tasks" })).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Finance and analytics", level: 1 })).toBeVisible();
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "Delivery stops", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Today's tasks", level: 1 })).toBeVisible();
   } finally {
     await page.close();
   }

@@ -21,14 +21,14 @@ from .services import convert_offer, edit_order, issue_order
 def receivable():
     return PurchaseOrder.objects.filter(status=PurchaseOrder.Status.ISSUED).exclude(
         supplier_response=PurchaseOrder.SupplierResponse.DECLINED,
-    )
+    ).select_related("farm_pickup__driver")
 
 
 def scope(user):
     roles = staff_roles(user)
     orders = PurchaseOrder.objects.all()
     if "procurement" in roles:
-        return orders.select_related("supplier__user").prefetch_related("history", "adjustments"), OrderSerializer
+        return orders.select_related("supplier__user", "farm_pickup__driver").prefetch_related("history", "adjustments"), OrderSerializer
     if "warehouse" in roles:
         return receivable(), WarehouseOrderSerializer
     raise PermissionDenied()

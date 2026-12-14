@@ -100,9 +100,13 @@ function HandoffForm({ busy, save }: {
   );
 }
 
-export default function HandoffWorkspace({ heading: Heading, coordinator = false }: {
+export default function HandoffWorkspace({ heading: Heading, coordinator = false, orderIds, title: customTitle, onChange }: {
   heading: "h1" | "h2";
   coordinator?: boolean;
+  /** Show only these orders, e.g. one apartment's orders inside the driver app's community stop. */
+  orderIds?: number[];
+  title?: string;
+  onChange?: () => void;
 }) {
   const online = useOnline();
   const [stops, setStops] = useState<DriverStop[]>();
@@ -110,7 +114,7 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
   const [error, setError] = useState("");
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const path = coordinator ? "coordinator/handoffs/" : "driver/stops/";
-  const title = coordinator ? "Scheduled handoffs" : "Delivery stops";
+  const title = customTitle ?? (coordinator ? "Scheduled handoffs" : "Delivery stops");
   const StopHeading = Heading === "h1" ? "h2" : "h3";
 
   const refresh = useCallback(async () => {
@@ -132,6 +136,7 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
     try {
       const updated = await writeStaff<DriverStop>(`${path}${orderId}/${action}/`, body);
       setStops((current) => current?.map((stop) => stop.order_id === updated.order_id ? updated : stop));
+      onChange?.();
     } catch (cause) {
       if (verified) {
         if (!(cause instanceof IntakeError) || cause.status === 0 || cause.status >= 500 ||
@@ -153,6 +158,7 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
     }
   }
 
+  const shown = orderIds ? stops?.filter((stop) => orderIds.includes(stop.order_id)) : stops;
   return (
     <section className={coordinator ? "intake p5-workspace intake-card panel-section" : "intake p5-workspace"} aria-label={title}>
       <PageHead heading={Heading} eyebrow={coordinator ? undefined : "Last mile"} title={title} actions={
@@ -164,13 +170,13 @@ export default function HandoffWorkspace({ heading: Heading, coordinator = false
       {error && <p className="intake-error" role="alert">{error}</p>}
       {needsRefresh && <p>Refresh the latest stop status before trying the handoff again.</p>}
       {!stops && !error && online && <p role="status">Checking assigned stops…</p>}
-      {stops?.length === 0 && (
+      {shown?.length === 0 && (
         <EmptyState title="No stops are assigned.">{coordinator
           ? "Dispatched orders for your apartments appear here on delivery day."
           : "Stops appear here once the warehouse dispatches today’s orders. Use Refresh stops to check again."}</EmptyState>
       )}
       <div className="p5-cards">
-        {stops?.map((stop) => {
+        {shown?.map((stop) => {
           const building = stop.delivery?.handover === "lobby" || stop.delivery?.handover === "security";
           const dispatched = stop.state === "dispatched";
           const canVerify = coordinator ? building && Boolean(stop.drop_off_at) : !stop.drop_off_at;

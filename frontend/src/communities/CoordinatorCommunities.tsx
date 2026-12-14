@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { intakeRequest } from "../api/intake";
+import { DriverHandovers } from "../fulfillment/DriverPanels";
 import HandoffWorkspace from "../fulfillment/HandoffWorkspace";
 import { EmptyState, PageHead } from "../intake/presentation";
 import { communityError, formatWindow, type AssignedCommunity } from "./community";
@@ -49,6 +50,7 @@ export default function CoordinatorCommunities({ heading: Heading = "h1" }: { he
           ) : <p className="intake-muted">No upcoming handoff windows.</p>}
         </section>
       ))}
+      <DriverHandovers />
       <HandoffWorkspace heading="h2" coordinator />
     </section>
   );

@@ -24,3 +24,7 @@ Use a persistent per-order failure counter and 15-minute lock after five wrong a
 Reuse the resident and staff workspaces, existing QR generator, and same-origin APIs. Enable camera scanning where the browser supports it and provide manual PIN entry on all pilot devices. Keep credentials out of URLs, caches, storage and logs. Verify Chrome on Android for camera scanning and PIN entry on mobile Safari. Adding a bundled decoder requires separate approval.
 
 Keep the feature off for the live pilot. For an enforcement rehearsal, upgrade every serving instance before enabling and pause delivery writes during any rollback to legacy code. Old staff clients attempting delivery under enforcement receive a credential-required response. Hide legacy PINs when enabled and remove the stored legacy field only after all callers have migrated and rollback compatibility is resolved. No hosted deployment or live integration is part of this work.
+
+## Driver app handover (added with the driver workflow)
+
+In the driver app, the driver confirms lobby and security drop-offs for an apartment together, when the coordinator's one-time four-digit handover code is accepted. The coordinator shows the code from the collection handoff page. Codes expire after 30 minutes, and five wrong entries lock the handover for 15 minutes. With verified collection off, the code records the handover only; orders still need the driver's per-order handoff.

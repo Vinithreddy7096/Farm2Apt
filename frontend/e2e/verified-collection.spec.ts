@@ -33,8 +33,15 @@ test("resident and coordinator complete pickup after the driver's confirmed drop
     const pin = await resident.getByLabel(/^Pickup PIN /).textContent();
     expect(pin).toMatch(/^\d{6}$/);
     await expect(resident.getByRole("img", { name: `Collection QR code for order ${orderId}` })).toBeVisible();
-    await driver.getByRole("button", { name: "Confirm apartment drop-off" }).click();
-    await expect(driver.getByText("Awaiting resident pickup")).toBeVisible();
+    // The driver hands the apartment's bags to the coordinator, who shows a one-time handover code.
+    await driver.getByRole("link", { name: /Community drop/ }).click();
+    await driver.getByRole("button", { name: "Arrived at gate" }).click();
+    await coordinator.getByRole("button", { name: "Refresh" }).first().click();
+    await coordinator.getByRole("button", { name: "Show handover code" }).click();
+    const code = (await coordinator.locator(".handover-code strong").textContent())!.trim();
+    for (const [index, digit] of [...code].entries()) await driver.getByLabel(`Digit ${index + 1}`).fill(digit);
+    await driver.getByRole("button", { name: "Complete coordinator handover" }).click();
+    await expect(driver.getByText(/is now with the coordinator/)).toBeVisible();
     await coordinator.getByRole("button", { name: "Refresh stops" }).click();
     await coordinator.getByLabel("Resident’s six-digit collection PIN").fill(pin!);
     await coordinator.getByRole("button", { name: "Verify collection" }).click();

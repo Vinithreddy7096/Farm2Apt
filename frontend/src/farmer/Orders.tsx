@@ -11,6 +11,7 @@ import {
 
 export const stageLabel: Record<Stage, [string, Tone]> = {
   new: ["Action required", "danger"], accepted: ["Accepted · preparing", "info"], ready: ["Ready for pickup", "warning"],
+  collected: ["Collected by driver", "info"],
   received: ["Delivered to hub", "success"], settled: ["Settled", "brand"], declined: ["Declined", "neutral"],
 };
 const adjustmentReasons: Record<Adjustment["reason"], string> = {
@@ -68,7 +69,7 @@ function OrderCard({ order }: { order: FarmerOrder }) {
           </>
         ) : order.stage === "accepted" ? (
           <Link className="fm-button fm-button--primary" to={`orders/${order.id}/prepare`}>Prepare harvest</Link>
-        ) : order.stage === "ready" ? (
+        ) : order.stage === "ready" || order.stage === "collected" ? (
           <Link className="fm-button fm-button--outline" to={`orders/${order.id}/tracking`}>Pickup status</Link>
         ) : order.stage === "received" ? (
           <Link className="fm-button fm-button--outline" to={`orders/${order.id}/quality`}>QC results</Link>
@@ -87,7 +88,7 @@ export function Orders() {
   const { data, error, retry } = useResource<FarmerOrder[]>(paths.orders);
   const [tab, setTab] = useState<OrderTab | undefined>();
   const groups: Record<OrderTab, Stage[]> = {
-    new: ["new"], active: ["accepted", "ready", "received"], completed: ["settled"], declined: ["declined"],
+    new: ["new"], active: ["accepted", "ready", "collected", "received"], completed: ["settled"], declined: ["declined"],
   };
   const rows = data ?? [];
   const count = (key: OrderTab) => rows.filter((order) => groups[key].includes(order.stage)).length;
@@ -230,7 +231,7 @@ export function OrderDetail({ id, application }: { id: number; application: Appl
             </div>
           )}
           {order.stage === "accepted" && <Link className="fm-button fm-button--primary fm-button--block" to={`orders/${order.id}/prepare`}><Icon name="crate" size={18} />Prepare harvest & mark ready</Link>}
-          {["ready", "received", "settled"].includes(order.stage) && (
+          {["ready", "collected", "received", "settled"].includes(order.stage) && (
             <div className="fm-actions fm-actions--split">
               <Link className="fm-button fm-button--outline" to={`orders/${order.id}/tracking`}><Icon name="truck" size={18} />Pickup & hub delivery</Link>
               {order.received_quantity !== "0.000" && <Link className="fm-button fm-button--outline" to={`orders/${order.id}/quality`}><Icon name="scale" size={18} />QC results</Link>}
@@ -388,7 +389,13 @@ export function OrderTracking({ id }: { id: number }) {
       const items = [
         { title: "Purchase order accepted", detail: order.responded_at ? when(order.responded_at) : "Waiting for you", state: order.responded_at ? "done" : "current" },
         { title: "Ready at farm gate", detail: order.ready_at ? `${when(order.ready_at)}${order.crates ? ` · ${order.crates} crates` : ""}` : order.pickup_at ? `Pickup scheduled ${when(order.pickup_at)}` : "Pickup time to be confirmed", state: order.ready_at ? "done" : order.responded_at ? "current" : "upcoming" },
-        { title: "Delivered to the hub", detail: firstReceipt ? `${when(firstReceipt.created_at)} · ${qty(order.received_quantity, order.unit)} weighed in` : "Weighed when it reaches the hub", state: firstReceipt ? "done" : order.ready_at ? "current" : "upcoming" },
+        { title: "Picked up at farm gate", detail: order.pickup?.picked_up_at
+            ? `${when(order.pickup.picked_up_at)} · ${order.pickup.crates} crates · ${qty(order.pickup.net_weight_kg ?? 0, "kg")} loaded by ${order.pickup.driver}`
+            : order.pickup ? `Driver ${order.pickup.driver} is assigned${order.pickup.arrived_at ? " and at your gate" : ""}` : "A driver collects it at the pickup time",
+          state: order.pickup?.picked_up_at || firstReceipt ? "done" : order.ready_at ? "current" : "upcoming" },
+        { title: "Delivered to the hub", detail: firstReceipt ? `${when(firstReceipt.created_at)} · ${qty(order.received_quantity, order.unit)} weighed in`
+            : order.pickup?.hub_drop_off_at ? `${when(order.pickup.hub_drop_off_at)} · waiting for weigh-in` : "Weighed when it reaches the hub",
+          state: firstReceipt ? "done" : order.pickup?.hub_drop_off_at ? "current" : "upcoming" },
         { title: "Hub quality check", detail: firstReceipt ? held > 0 ? `${qty(held, order.unit)} still being inspected` : `${qty(order.quality.accepted, order.unit)} accepted` : "Grade and weight check at the hub", state: firstReceipt ? held > 0 ? "current" : "done" : "upcoming" },
         { title: "Settlement paid", detail: paid ? "Transferred to your bank" : "After finance approves the settlement", state: paid ? "done" : firstReceipt && held === 0 ? "current" : "upcoming" },
       ] as const;

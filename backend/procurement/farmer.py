@@ -21,7 +21,7 @@ Response_ = PurchaseOrder.SupplierResponse
 # Order events a farmer sees on their timeline. Staff reasons stay internal.
 FARMER_EVENTS = frozenset({
     "issued", "pickup_scheduled", "accepted", "declined", "adjust_requested", "adjust_approved", "adjust_rejected",
-    "terms_changed", "marked_ready",
+    "terms_changed", "marked_ready", "picked_up", "hub_drop_off",
 })
 
 
@@ -89,6 +89,10 @@ def stage(order, settlements):
         return "settled"
     if order.received_quantity > 0:
         return "received"
+    # A missing reverse one-to-one raises an AttributeError subclass, so getattr's default applies.
+    pickup = getattr(order, "farm_pickup", None)
+    if pickup is not None and pickup.picked_up_at:
+        return "collected"
     return "ready" if order.ready_at else "accepted"
 
 
@@ -119,7 +123,7 @@ def farmer_order_data(order):
         "responded_at": order.responded_at, "response_reason": order.response_reason, "ready_at": order.ready_at,
         "crates": order.crates, "received_quantity": str(order.received_quantity),
         "remaining_quantity": str(order.remaining_quantity), "stage": stage(order, settlements),
-        "quality": qc, "settlements": settlements,
+        "quality": qc, "settlements": settlements, "pickup": _pickup(order),
         "adjustments": [adjustment_data(entry) for entry in order.adjustments.all()],
         "events": [
             {"action": event.action, "created_at": event.created_at,
@@ -129,9 +133,15 @@ def farmer_order_data(order):
     }
 
 
+def _pickup(order):
+    from logistics.views import pickup_summary
+
+    return pickup_summary(order)
+
+
 def farmer_orders(profile):
     return PurchaseOrder.objects.filter(supplier=profile, status=PurchaseOrder.Status.ISSUED).select_related(
-        "offer",
+        "offer", "farm_pickup__driver",
     ).prefetch_related(
         "receipts__lot__movements", "adjustments", "history", "settlements__lines", "settlements__adjustments",
     )

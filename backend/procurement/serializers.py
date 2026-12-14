@@ -80,12 +80,18 @@ class QuarantineInput(serializers.Serializer):
 
 class WarehouseOrderSerializer(serializers.ModelSerializer):
     remaining_quantity = serializers.DecimalField(max_digits=12, decimal_places=3, read_only=True)
+    pickup = serializers.SerializerMethodField()
 
     class Meta:
         model = PurchaseOrder
         fields = ("id", "product", "unit", "harvest_start", "harvest_end", "status",
                   "quantity", "received_quantity", "remaining_quantity", "issued_at",
-                  "pickup_at", "supplier_response", "ready_at", "crates")
+                  "pickup_at", "supplier_response", "ready_at", "crates", "pickup")
+
+    def get_pickup(self, order):
+        from logistics.views import pickup_summary
+
+        return pickup_summary(order)
 
 
 class AdjustmentSerializer(serializers.ModelSerializer):

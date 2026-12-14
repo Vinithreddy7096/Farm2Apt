@@ -24,6 +24,17 @@ const payment = {
   provider_payment_id: "", captured_at: null, created_at: order.created_at, expires_at: campaign.cutoff_at,
 };
 
+function driverTasks(verified: boolean, orders: Array<{ order_id: number; handover: string; items: number; loaded: boolean; drop_off_at: string | null }>) {
+  return {
+    driver: { name: "Sample Driver", vehicle_number: "TS 07 UB 4412", vehicle_type: "Van" }, hub: "Sample hub", date: "2026-12-14",
+    verified_collection: verified, pickups: [], done_today: { pickups: 0, handovers: 0 },
+    communities: [{
+      apartment_id: 9, name: campaign.apartment_name, locality: "Gachibowli", city: "Hyderabad", starts_at: window.starts_at, ends_at: window.ends_at,
+      orders, bags: orders.length, loaded: orders.filter((entry) => entry.loaded).length, handover: null as unknown,
+    }],
+  };
+}
+
 async function mockApi(page: Page, role: string, handle: (resource: string, route: Route) => Promise<void>) {
   const origin = new URL(test.info().project.use.baseURL!).origin;
   await page.context().addCookies([{ name: "csrftoken", value: "phase5-test-token", url: origin }]);
@@ -96,6 +107,7 @@ test("driver sees only assigned handoff information and records a failed stop", 
     delivery: { handover: "doorstep", handover_note: "MyGate 4821", if_unavailable: "call", flat: "Tower B, B-1204" },
   };
   await mockApi(page, "driver", (resource, route) => {
+    if (resource === "driver/tasks/") return route.fulfill({ json: driverTasks(false, [{ order_id: 19, handover: "doorstep", items: 1, loaded: true, drop_off_at: null }]) });
     if (resource === "driver/stops/") return route.fulfill({ json: { stops: [{ ...stop, state: delivered ? "failed" : stop.state }] } });
     if (resource === "driver/stops/19/handoff/") {
       expect(route.request().postDataJSON()).toEqual({ outcome: "failed", proof: "No coordinator at the collection desk." });
@@ -105,7 +117,8 @@ test("driver sees only assigned handoff information and records a failed stop", 
     return route.fulfill({ status: 404 });
   });
   await page.goto("/workspaces/driver");
-  await expect(page.getByText(campaign.apartment_name)).toBeVisible();
+  await page.getByRole("link", { name: new RegExp("Community drop – " + campaign.apartment_name) }).click();
+  await expect(page.getByRole("heading", { name: campaign.apartment_name, level: 1 })).toBeVisible();
   await expect(page.getByText("Doorstep drop, Tower B, B-1204 · “MyGate 4821” · Call before substituting")).toBeVisible();
   await page.getByLabel("Handoff outcome").selectOption("failed");
   await page.getByLabel("Failure reason").fill("No coordinator at the collection desk.");
@@ -285,23 +298,33 @@ test("procurement can cancel a qualified campaign with a reason", async ({ page 
   await expect(page.getByRole("button", { name: "Cancel campaign" })).toHaveCount(0);
 });
 
-test("driver confirms a lobby drop-off without completing collection", async ({ page }) => {
-  const stop = {
-    order_id: order.id, apartment_name: order.apartment_name, starts_at: window.starts_at, ends_at: window.ends_at,
-    state: "dispatched", items: [], handoff_at: null, verified_collection: true, drop_off_at: null,
-    delivery: { handover: "lobby", handover_note: "", if_unavailable: "refund", flat: "" },
-  };
+test("driver hands lobby bags to the coordinator with the coordinator's code", async ({ page }) => {
+  const lobby = [{ order_id: order.id, handover: "lobby", items: 2, loaded: true, drop_off_at: null }];
+  let handedOver = false;
+  const handover = () => ({
+    id: 4, arrived_at: order.created_at, order_ids: [order.id], code_active: true, locked_until: null,
+    confirmed_at: handedOver ? order.created_at : null, received_by_name: handedOver ? "Asha (coordinator)" : "",
+    proof_at: null, photos: [], signature: null,
+  });
   await mockApi(page, "driver", (resource, route) => {
-    if (resource === "driver/stops/") return route.fulfill({ json: { stops: [stop] } });
-    if (resource === "driver/stops/19/drop-off/") {
-      expect(route.request().method()).toBe("POST");
-      return route.fulfill({ json: { ...stop, drop_off_at: order.created_at } });
+    if (resource === "driver/tasks/") {
+      const tasks = driverTasks(true, lobby);
+      tasks.communities[0].handover = handover();
+      return route.fulfill({ json: tasks });
+    }
+    if (resource === "driver/communities/9/handover/") {
+      expect(route.request().postDataJSON()).toEqual({ code: "0427" });
+      handedOver = true;
+      return route.fulfill({ json: { ...driverTasks(true, lobby).communities[0], handover: handover() } });
     }
     return route.fulfill({ status: 404 });
   });
-  await page.goto("/workspaces/driver");
-  await page.getByRole("button", { name: "Confirm apartment drop-off" }).click({ timeout: 4000 });
-  await expect(page.getByText("Awaiting resident pickup")).toBeVisible();
+  await page.goto("/workspaces/driver/communities/9");
+  for (const [index, digit] of [..."0427"].entries()) await page.getByLabel(`Digit ${index + 1}`).fill(digit);
+  await page.getByRole("button", { name: "Complete coordinator handover" }).click();
+  await expect(page.getByText("Handed to Asha (coordinator)")).toBeVisible();
+  await expect(page.getByText("1 bag is now with the coordinator; residents collect with their codes.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit proof of delivery" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Verify collection" })).toHaveCount(0);
 });
 
