@@ -4,7 +4,23 @@ import { formatRate, orderPath, ordersPath, parseRate, staffError, writeStaff, t
 import { EmptyState, OfferSummary, PageHead } from "../intake/presentation";
 
 type Selection = { offer: StaffOffer } | { order: Order };
-const events = { created: "Draft created", terms_changed: "Terms changed", issued: "Order issued" };
+const events: Record<string, string> = {
+  created: "Draft created", terms_changed: "Terms changed", issued: "Order issued", pickup_scheduled: "Pickup scheduled",
+  accepted: "Farmer accepted", declined: "Farmer declined", adjust_requested: "Farmer requested an adjustment",
+  adjust_approved: "Adjustment approved", adjust_rejected: "Adjustment declined", marked_ready: "Farmer marked ready",
+};
+const responses = { pending: "Awaiting farmer", accepted: "Farmer accepted", declined: "Farmer declined" };
+const adjustmentReasons: Record<string, string> = { weather: "Weather or rain", partial_harvest: "Partial harvest", market_rate: "Market rate", other: "Other" };
+
+/** datetime-local value in India time for an ISO timestamp. */
+function localInput(iso: string | null) {
+  if (!iso) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
 
 export default function PurchaseOrders({ heading }: { heading: "h1" | "h2" }) {
   const [offers, setOffers] = useState<StaffOffer[]>();
@@ -124,6 +140,7 @@ export default function PurchaseOrders({ heading }: { heading: "h1" | "h2" }) {
               disabled={busy} key={row.id} onClick={() => choose({ order: row })}>
               <span className="staff-order-id">PO-{row.id}</span> {row.product}
               <span className={`intake-status intake-status--${row.status}`}>{row.status === "issued" ? "Issued" : "Draft"}</span>
+              {row.status === "issued" && <span className="intake-muted"> · {responses[row.supplier_response]}{row.adjustments.some((entry) => entry.status === "open") ? " · adjustment requested" : ""}</span>}
             </button>
           ))}
         </section>
@@ -176,12 +193,53 @@ export default function PurchaseOrders({ heading }: { heading: "h1" | "h2" }) {
                   </div>
                 </div>
               ) : <button type="button" disabled={busy} className="intake-outline" onClick={() => setConfirmIssue(true)}>Issue order</button>)}
+              {order && <section className="intake-group" aria-label="Farmer side">
+                <h3>Farmer & pickup</h3>
+                <dl className="facts">
+                  <div><dt>Farmer response</dt><dd>{order.status === "issued" ? responses[order.supplier_response] : "Sent when issued"}{order.response_reason ? ` · ${order.response_reason}` : ""}</dd></div>
+                  <div><dt>Pickup</dt><dd>{order.pickup_at ? new Date(order.pickup_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Not scheduled"}</dd></div>
+                  {order.ready_at && <div><dt>Ready at farm gate</dt><dd>{new Date(order.ready_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{order.crates ? ` · ${order.crates} crates` : ""}</dd></div>}
+                </dl>
+                {order.received_quantity === "0.000" && order.supplier_response !== "declined" && (
+                  <form className="p5-form-pair" key={`pickup-${order.id}-${order.pickup_at}`} onSubmit={(event) => {
+                    event.preventDefault();
+                    const value = String(new FormData(event.currentTarget).get("pickup"));
+                    void changeOrder(() => writeStaff<Order>(orderPath(order.id) + "pickup/", { pickup_at: value + ":00+05:30" }), "Pickup scheduled.");
+                  }}>
+                    <label>Pickup time (IST)<input name="pickup" type="datetime-local" required defaultValue={localInput(order.pickup_at)} disabled={busy} /></label>
+                    <button disabled={busy}>{order.pickup_at ? "Change pickup" : "Schedule pickup"}</button>
+                  </form>
+                )}
+                {order.adjustments.map((entry) => (
+                  <div key={entry.id} className="intake-review">
+                    <p><strong>Adjustment request · {entry.status}</strong> · {entry.quantity} {unit} at {formatRate(entry.price_paise)} per {unit} · {adjustmentReasons[entry.reason] ?? entry.reason}</p>
+                    {entry.note && <p>{entry.note}</p>}
+                    {entry.response && <p className="intake-muted">Response: {entry.response}</p>}
+                    {entry.status === "open" && (
+                      <form onSubmit={(event) => {
+                        event.preventDefault();
+                        const fields = new FormData(event.currentTarget);
+                        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+                        const decision = submitter?.value === "reject" ? "reject" : "approve";
+                        void changeOrder(() => writeStaff<Order>(`staff/order-adjustments/${entry.id}/resolve/`, { decision, response: fields.get("response") }),
+                          decision === "approve" ? "Adjustment approved; the order now carries the farmer's terms." : "Adjustment declined.");
+                      }}>
+                        <label>Response to the farmer<textarea name="response" required maxLength={500} rows={2} disabled={busy} /></label>
+                        <div className="intake-actions">
+                          <button type="submit" value="approve" disabled={busy}>Approve new terms</button>
+                          <button type="submit" value="reject" className="intake-danger" disabled={busy}>Decline</button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </section>}
               {order && <section className="intake-group">
                 <h3>Audit history</h3>
                 <ol className="staff-history">
                   {order.history.map((entry, index) => (
                     <li key={index}>
-                      <strong>{events[entry.action]}</strong> · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString("en-IN")}</time>
+                      <strong>{events[entry.action] ?? entry.action}</strong> · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString("en-IN")}</time>
                       {entry.actor_id != null && <span> · Staff #{entry.actor_id}</span>}
                       {entry.before.quantity && entry.after.quantity && <p>
                         {entry.before.quantity} {unit} at {formatRate(entry.before.price_paise!)} → {entry.after.quantity} {unit} at {formatRate(entry.after.price_paise!)}

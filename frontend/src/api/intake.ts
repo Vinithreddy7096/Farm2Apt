@@ -1,7 +1,7 @@
 import { csrfToken } from "./session";
 
-export type SupplierStatus = "pending" | "approved" | "suspended";
-export type OfferState = "submitted" | "reviewed" | "declined";
+export type SupplierStatus = "pending" | "approved" | "suspended" | "returned";
+export type OfferState = "submitted" | "reviewed" | "declined" | "withdrawn";
 export const units = ["kg", "g", "piece", "bunch"] as const;
 export type Unit = typeof units[number];
 
@@ -12,6 +12,13 @@ export interface SupplierProfile {
 
 export interface StaffSupplier extends SupplierProfile {
   username: string;
+  application: {
+    full_name: string;
+    supplier_type: "individual" | "fpo";
+    village: string;
+    district: string;
+    submitted_at: string | null;
+  } | null;
 }
 
 export interface OfferFields {
@@ -44,15 +51,19 @@ export class IntakeError extends Error {
 
 export async function intakeRequest<T>(
   path: string,
-  options?: { method: "POST" | "PATCH"; body: object },
+  options?: { method: "POST" | "PATCH" | "DELETE"; body?: object | FormData },
 ): Promise<T> {
   let response: Response;
+  const upload = options?.body instanceof FormData;
   try {
     response = await fetch("/api/v1/" + path, {
       cache: "no-store",
       method: options?.method,
-      headers: options ? { "Content-Type": "application/json", "X-CSRFToken": await csrfToken() } : undefined,
-      body: options ? JSON.stringify(options.body) : undefined,
+      // A FormData body sets its own multipart boundary header.
+      headers: options
+        ? { ...(upload ? {} : { "Content-Type": "application/json" }), "X-CSRFToken": await csrfToken() }
+        : undefined,
+      body: options?.body === undefined ? undefined : upload ? options.body as FormData : JSON.stringify(options.body),
     });
   } catch {
     throw new IntakeError(0, {}, "Could not reach the supplier service. Try again.");
@@ -71,6 +82,7 @@ export async function intakeRequest<T>(
       : "Could not complete this request. Try again.";
     throw new IntakeError(response.status, fields, fallback);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 

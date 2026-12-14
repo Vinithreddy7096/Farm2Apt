@@ -3,7 +3,8 @@ import type { Identity } from "../api/session";
 import ResidentShop from "../checkout/ResidentShop";
 import CoordinatorCommunities from "../communities/CoordinatorCommunities";
 import StaffCommunities from "../communities/StaffCommunities";
-import FarmerPortal from "../intake/FarmerPortal";
+import FarmerApp from "../farmer/FarmerApp";
+import { PayoutAccountsReview, SupplierTickets } from "../intake/StaffFarmers";
 import HandoffWorkspace from "../fulfillment/HandoffWorkspace";
 import FinanceReconciliation from "../payments/FinanceReconciliation";
 import ProcurementWorkspace from "../procurement/ProcurementWorkspace";
@@ -22,7 +23,7 @@ interface WorkspaceDefinition {
 const pages: Record<string, WorkspaceDefinition> = {
   apartment_operator: { label: "Apartment operations", Page: StaffCommunities },
   coordinator: { label: "Collection handoff", Page: CoordinatorCommunities },
-  farmer: { label: "Supplier workspace", Page: FarmerPortal },
+  farmer: { label: "Farmer partner", Page: FarmerApp },
   procurement: { label: "Procurement", Page: ProcurementWorkspace },
   warehouse: { label: "Warehouse receipts", Page: WarehouseWorkspace },
   resident: { label: "Resident workspace", Page: ResidentShop },
@@ -143,8 +144,7 @@ export default function Workspace({ identity, busy, onLogout, children }: Worksp
             return (
               <div key={role} hidden={role !== current} className={"workspace-page workspace-page--" + role.replaceAll("_", "-")}>
                 <Page heading="h1" />
-                {role === "finance" && <><Settlements finance /><PilotDashboard /></>}
-                {role === "farmer" && <Settlements />}
+                {role === "finance" && <><Settlements finance /><PayoutAccountsReview /><SupplierTickets /><PilotDashboard /></>}
               </div>
             );
           })}

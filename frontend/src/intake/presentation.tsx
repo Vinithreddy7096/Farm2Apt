@@ -8,6 +8,8 @@ export const statusLabels: Record<SupplierStatus | OfferState, string> = {
   submitted: "Submitted",
   reviewed: "Reviewed",
   declined: "Declined",
+  returned: "Needs changes",
+  withdrawn: "Withdrawn",
 };
 
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });

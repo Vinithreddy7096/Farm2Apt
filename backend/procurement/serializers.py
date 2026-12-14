@@ -5,7 +5,7 @@ from rest_framework import serializers
 from inventory.models import StockLot
 from suppliers.models import SupplyOffer
 
-from .models import OrderEvent, PurchaseOrder, Receipt
+from .models import AdjustmentRequest, OrderEvent, PurchaseOrder, Receipt
 
 
 class ConfirmedTerms(serializers.Serializer):
@@ -84,16 +84,25 @@ class WarehouseOrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = PurchaseOrder
         fields = ("id", "product", "unit", "harvest_start", "harvest_end", "status",
-                  "quantity", "received_quantity", "remaining_quantity", "issued_at")
+                  "quantity", "received_quantity", "remaining_quantity", "issued_at",
+                  "pickup_at", "supplier_response", "ready_at", "crates")
+
+
+class AdjustmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AdjustmentRequest
+        fields = ("id", "quantity", "price_paise", "reason", "note", "status", "response", "created_at", "resolved_at")
 
 
 class OrderSerializer(WarehouseOrderSerializer):
     supplier_username = serializers.CharField(source="supplier.user.username")
     history = EventSerializer(many=True, read_only=True)
+    adjustments = AdjustmentSerializer(many=True, read_only=True)
 
     class Meta(WarehouseOrderSerializer.Meta):
         fields = (*WarehouseOrderSerializer.Meta.fields, "offer_id", "supplier_id", "supplier_username",
-                  "original_quantity", "original_price_paise", "price_paise", "history")
+                  "original_quantity", "original_price_paise", "price_paise", "history",
+                  "responded_at", "response_reason", "adjustments")
 
 
 class WarehouseOrderDetail(WarehouseOrderSerializer):

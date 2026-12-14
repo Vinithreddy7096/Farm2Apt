@@ -18,6 +18,8 @@ class Settlement(models.Model):
     paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
     payout_reference = models.CharField(max_length=160, unique=True, null=True)
     payout_evidence = models.CharField(max_length=500, blank=True)
+    # The farmer's verified primary account when the payout was recorded, masked, e.g. "SBI · •••• 4829".
+    paid_to = models.CharField(max_length=160, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -57,6 +57,8 @@ class SupplierProfile(models.Model):
         PENDING = "pending", "Pending"
         APPROVED = "approved", "Approved"
         SUSPENDED = "suspended", "Suspended"
+        # Procurement asked the farmer to correct the application before approval.
+        RETURNED = "returned", "Needs changes"
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     active = models.BooleanField(default=True)

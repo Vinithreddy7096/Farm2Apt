@@ -83,7 +83,7 @@ for (const layout of ["mobile", "desktop"] as const) {
           await settlement.getByLabel("External payout reference").fill(payout);
           await settlement.getByRole("button", { name: "Record payout reference" }).click();
           await expect(settlement.getByText("Payout reference " + payout)).toBeVisible();
-          await farmer.reload();
+          await farmer.goto("/workspaces/farmer/payments/settlements#completed");
           await expect(farmer.getByText("Payout reference " + payout)).toBeVisible();
           expect((await resident.request.get("/api/v1/supplier/settlements/")).status()).toBe(403);
         } finally {

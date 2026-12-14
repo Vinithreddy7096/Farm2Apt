@@ -35,30 +35,35 @@ test("procurement and farmers complete a private offer lifecycle on mobile", asy
     await expect(profile.getByText("Approved", { exact: true })).toBeVisible();
 
     await signIn(farmer, "farmer");
-    await expect(farmer.getByRole("heading", { name: "Submit an offer" })).toBeVisible();
-    await farmer.getByLabel("Product", { exact: true }).fill(product);
+    await expect(farmer.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+    await farmer.getByRole("link", { name: "Add produce" }).first().click();
+    await farmer.getByLabel("Or type a crop").fill(product);
     await farmer.getByLabel("Quantity", { exact: true }).fill("25");
     await farmer.getByLabel("Unit", { exact: true }).selectOption("kg");
-    await farmer.getByLabel("Expected price per unit (INR)").fill("45.50");
-    await farmer.getByLabel("Harvest start").fill("2026-12-08");
-    await farmer.getByLabel("Harvest end").fill("2026-12-10");
+    await farmer.getByLabel("Price per kg (₹)").fill("45.50");
+    await farmer.getByLabel("Harvest date").fill("2026-12-08");
+    await farmer.getByLabel("Last harvest day").fill("2026-12-10");
+    await farmer.getByRole("button", { name: "Review submission" }).click();
+    await expect(farmer.getByText("₹1,137.50")).toBeVisible();
     await farmer.route("**/api/v1/supplier/offers/", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
       const committed = await route.fetch();
       expect(committed.status()).toBe(201);
       await route.abort();
     }, { times: 1 });
-    await farmer.getByRole("button", { name: "Submit offer" }).click();
+    await farmer.getByRole("button", { name: "Submit to Farm2Apartment" }).click();
     await expect(farmer.getByRole("alert")).toContainText("Try again");
-    await expect(farmer.getByLabel("Product", { exact: true })).toHaveValue(product);
-    await farmer.getByRole("button", { name: "Submit offer" }).click();
-    await expect(farmer.getByText("Offer submitted.")).toBeVisible();
-    const offer = farmer.getByRole("article", { name: product, exact: true });
-    await expect(offer.getByText("Submitted", { exact: true })).toBeVisible();
+    await farmer.getByRole("button", { name: "Submit to Farm2Apartment" }).click();
+    await expect(farmer.getByRole("heading", { name: "Supply submitted!" })).toBeVisible();
+    await farmer.getByRole("link", { name: "Back to my produce" }).click();
+    const offer = farmer.getByRole("region", { name: product, exact: true });
+    await expect(offer.getByText("With procurement", { exact: true })).toBeVisible();
 
-    await offer.getByRole("button", { name: "Edit offer" }).click();
-    await farmer.getByLabel("Quantity", { exact: true }).fill("27");
+    await offer.getByRole("link", { name: "Edit" }).click();
+    await farmer.getByLabel("Quantity (kg)").fill("27");
     await farmer.getByRole("button", { name: "Save changes" }).click();
-    await expect(farmer.getByText("Offer updated.")).toBeVisible();
+    await expect(farmer.getByText(/Supply updated for/)).toBeVisible();
+    await farmer.getByRole("link", { name: "My produce" }).first().click();
 
     await staff.reload();
     await staff.getByLabel("Offer status").selectOption("submitted");
@@ -68,10 +73,11 @@ test("procurement and farmers complete a private offer lifecycle on mobile", asy
     await row.getByRole("button", { name: "Mark reviewed" }).click();
     await expect(staff.getByText("Offer reviewed.")).toBeVisible();
     await farmer.reload();
-    await expect(offer.getByText("Reviewed", { exact: true })).toBeVisible();
+    await expect(offer.getByText("Reviewed · ready for a PO", { exact: true })).toBeVisible();
 
     await signIn(other, "farmer2");
-    await expect(other.getByRole("heading", { name: "My offers" })).toBeVisible();
+    // farmer2 is an unapproved fixture, so it lands on onboarding.
+    await expect(other.getByRole("heading", { level: 1, name: /^(Become a Farm2Apartment partner|Verification in progress|Dashboard)$/ })).toBeVisible();
     await expect(other.getByText(product, { exact: true })).toHaveCount(0);
     const own = await farmer.request.get("/api/v1/supplier/offers/");
     const matches = (await own.json()).filter((item: { product: string }) => item.product === product);
@@ -85,7 +91,7 @@ test("procurement and farmers complete a private offer lifecycle on mobile", asy
     });
     await signIn(resident, "resident");
     await expect(resident.getByRole("heading", { name: "Resident workspace" })).toBeVisible();
-    await expect(resident.getByRole("heading", { name: "Supplier workspace" })).toHaveCount(0);
+    await expect(resident.getByRole("complementary", { name: "Farmer navigation" })).toHaveCount(0);
     await expect(resident.getByRole("heading", { name: "Supplier approvals" })).toHaveCount(0);
     expect(privateRequests).toEqual([]);
     for (const path of ["/api/v1/supplier/profile/", "/api/v1/staff/supply-offers/"]) {
@@ -96,10 +102,11 @@ test("procurement and farmers complete a private offer lifecycle on mobile", asy
     await profile.getByLabel("Suspension reason").fill("Synthetic pause");
     await profile.getByRole("button", { name: "Confirm suspension" }).click();
     await expect(profile.getByText("Suspended", { exact: true })).toBeVisible();
-    await farmer.reload();
-    await expect(farmer.getByText("Suspended", { exact: true })).toBeVisible();
-    await expect(farmer.getByRole("button", { name: "Submit offer" })).toHaveCount(0);
-    await expect(offer.getByText("Reviewed", { exact: true })).toBeVisible();
+    await farmer.goto("/workspaces/farmer");
+    await expect(farmer.getByText("Your supplier account is paused")).toBeVisible();
+    await expect(farmer.getByRole("link", { name: "Add produce" })).toHaveCount(0);
+    await farmer.goto("/workspaces/farmer/produce");
+    await expect(offer.getByText("Reviewed · ready for a PO", { exact: true })).toBeVisible();
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }

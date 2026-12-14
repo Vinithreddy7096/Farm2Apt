@@ -5,6 +5,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from accounts.models import SupplierProfile
+from farmers.models import FarmerApplication
 
 from .access import IsProcurement, own_profile
 from .models import SupplierStatusChange
@@ -19,6 +20,7 @@ Status = SupplierProfile.Status
 TRANSITIONS = {
     "approve": ({Status.PENDING, Status.SUSPENDED}, Status.APPROVED),
     "suspend": ({Status.APPROVED}, Status.SUSPENDED),
+    "return": ({Status.PENDING}, Status.RETURNED),
 }
 
 
@@ -35,7 +37,7 @@ def staff_profiles(request):
     filters = ProfileFilters(data=request.query_params)
     filters.is_valid(raise_exception=True)
     profiles = SupplierProfile.objects.filter(active=True, **filters.validated_data)
-    profiles = profiles.select_related("user").order_by("user__username", "pk")
+    profiles = profiles.select_related("user", "application").order_by("user__username", "pk")
     return Response(StaffSupplierProfileSerializer(profiles, many=True).data)
 
 
@@ -52,6 +54,14 @@ def change_status(request, pk, action):
     valid_sources, target = TRANSITIONS[action]
     if supplier.status not in valid_sources:
         return Response({"detail": "This supplier status cannot be changed by that action."}, status=409)
+    application = FarmerApplication.objects.select_for_update().filter(supplier=supplier).first()
+    if application is not None and supplier.status == Status.PENDING and application.submitted_at is None:
+        # Profiles created before self-service onboarding have no application and keep the old review path.
+        return Response({"detail": "The farmer has not submitted their application yet."}, status=409)
+    if application is not None and action == "return":
+        application.submitted_at = None
+        application.review_reason = change.validated_data["reason"]
+        application.save(update_fields=["submitted_at", "review_reason", "updated_at"])
     SupplierStatusChange.objects.create(
         supplier=supplier, actor=request.user, from_status=supplier.status,
         to_status=target, reason=change.validated_data["reason"],
