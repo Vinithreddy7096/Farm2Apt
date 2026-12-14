@@ -47,9 +47,11 @@ test("anonymous visitor can reach sign-in from the landing page", async ({ page 
   await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
 });
 
+const farmerHome = /^(Dashboard|Become a Farm2Apartment partner|Verification in progress|Verification needs attention)$/;
+
 test("farmer signs in to supplier shell", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Supplier workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: farmerHome })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Supplier approvals" })).toHaveCount(0);
   const response = await page.request.get("/api/v1/me/");
   expect(response.ok()).toBeTruthy();
@@ -60,7 +62,7 @@ test("farmer signs in to supplier shell", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Farm fresh. Community powered." })).toBeVisible();
   await page.goto("/workspaces/farmer");
-  await expect(page.getByRole("heading", { name: "Supplier workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: farmerHome })).toBeVisible();
 });
 
 test("wrong credentials leave the visitor signed out", async ({ page }) => {

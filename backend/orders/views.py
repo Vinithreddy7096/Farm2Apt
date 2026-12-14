@@ -48,6 +48,15 @@ def order_detail(request, pk):
 
 
 @never_cache
+@api_view(["POST"])
+def collection_credential(request, pk):
+    from fulfillment.credentials import CollectionError, issue_collection_credential
+
+    result = issue_collection_credential(pk, request.user)
+    return result.response() if isinstance(result, CollectionError) else Response(result, status=201)
+
+
+@never_cache
 @api_view(["GET"])
 @permission_classes([IsProcurement])
 def staff_orders(request):

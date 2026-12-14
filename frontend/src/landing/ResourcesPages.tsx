@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { csrfToken, getIdentity, type Identity } from "../api/session";
 import { workspacePath } from "../workspace/routes";
 import { Icon } from "./icons";
 import PublicPage from "./PublicPage";
@@ -7,6 +8,49 @@ import { examplePin, pilotLocation } from "./location";
 
 function emailDraft(topic: string, body: string) {
   return `mailto:${supportEmail}?subject=${encodeURIComponent(topic)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Online onboarding: sign in or create an account, then start the farmer application in the farmer workspace. */
+function FarmerStart() {
+  const [identity, setIdentity] = useState<Identity | null>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    getIdentity().then(setIdentity).catch(() => setIdentity(null));
+  }, []);
+  async function start() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/supplier/apply/", {
+        method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": await csrfToken() },
+        body: JSON.stringify({ supplier_type: "individual" }),
+      });
+      if (!response.ok) throw new Error();
+      window.location.assign(workspacePath("farmer") + "/onboarding");
+    } catch {
+      setError("We could not start your application. Try again.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="hiw-panel resource-stack farmer-start">
+      <h3>Apply online in about 15 minutes</h3>
+      <p>Register your farm, upload your documents and add a bank account from your phone. Our team reviews applications within one working day.</p>
+      <ul className="farmer-start-points">
+        <li><Icon name="checkCircle" size={18} /> Company purchase orders</li>
+        <li><Icon name="checkCircle" size={18} /> Transparent hub weighing</li>
+        <li><Icon name="checkCircle" size={18} /> Direct bank settlements, zero commission</li>
+      </ul>
+      {identity === undefined && <p role="status">Checking your sign-in…</p>}
+      {identity === null && <a className="hiw-button" href={publicRoutes.farmer + "?sign-in"}>Get started</a>}
+      {identity && (identity.roles.includes("farmer")
+        ? <a className="hiw-button" href={workspacePath("farmer")}>Open your farmer workspace</a>
+        : <button type="button" className="hiw-button" disabled={busy} onClick={() => void start()}>{busy ? "Starting…" : "Start my application"}</button>)}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
 }
 
 function FarmerApplication() {
@@ -52,7 +96,8 @@ export function FarmerPartnerPage() {
           <h1>Sell Your Harvest Directly to Urban Apartments</h1>
           <p className="hiw-lede">Share your crops and harvest dates with Procurement. When a supply offer is approved, the team can issue a purchase order with the agreed quantity and price.</p>
           <div className="hiw-actions">
-            <a className="hiw-button" href="#apply">Apply to partner</a>
+            <a className="hiw-button" href="#apply-online">Get started</a>
+            <a className="hiw-button hiw-button--outline" href="#apply">Apply to partner</a>
             <a className="hiw-button hiw-button--outline" href="#farmer-process">See how it works</a>
           </div>
         </div>
@@ -71,11 +116,18 @@ export function FarmerPartnerPage() {
           </ol>
         </div>
       </section>
-      <section className="hiw-container resource-section resource-split" id="apply">
+      <section className="hiw-container resource-section resource-split" id="apply-online">
         <div className="resource-stack">
           <h2>Apply to Become a Farm2Apartment Partner</h2>
-          <p className="hiw-lede">Contact the onboarding team with your growing location, primary crops and expected harvest dates.</p>
+          <p className="hiw-lede">Individual farmers and FPOs can apply online. Already a partner? Sign in to list produce and answer purchase orders.</p>
           <a className="hiw-button hiw-button--outline" href={workspacePath("farmer")}>Farmer sign-in</a>
+        </div>
+        <FarmerStart />
+      </section>
+      <section className="hiw-container resource-section resource-split" id="apply">
+        <div className="resource-stack">
+          <h2>Prefer to Apply by Email?</h2>
+          <p className="hiw-lede">Contact the onboarding team with your growing location, primary crops and expected harvest dates.</p>
         </div>
         <FarmerApplication />
       </section>

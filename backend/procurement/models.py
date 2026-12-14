@@ -9,6 +9,11 @@ class PurchaseOrder(models.Model):
         DRAFT = "draft", "Draft"
         ISSUED = "issued", "Issued"
 
+    class SupplierResponse(models.TextChoices):
+        PENDING = "pending", "Awaiting farmer"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
     offer = models.OneToOneField(SupplyOffer, on_delete=models.PROTECT, related_name="purchase_order")
     supplier = models.ForeignKey("accounts.SupplierProfile", on_delete=models.PROTECT)
     product = models.CharField(max_length=120)
@@ -23,6 +28,15 @@ class PurchaseOrder(models.Model):
     status = models.CharField(max_length=6, choices=Status, default=Status.DRAFT)
     created_at = models.DateTimeField(auto_now_add=True)
     issued_at = models.DateTimeField(null=True)
+    # Farm-gate collection time agreed with the farmer.
+    pickup_at = models.DateTimeField(null=True, blank=True)
+    # The farmer's answer to an issued order.
+    supplier_response = models.CharField(max_length=8, choices=SupplierResponse, default=SupplierResponse.PENDING)
+    responded_at = models.DateTimeField(null=True, blank=True)
+    response_reason = models.CharField(max_length=500, blank=True)
+    # The farmer finished harvesting and packing and the lot is waiting at the farm gate.
+    ready_at = models.DateTimeField(null=True, blank=True)
+    crates = models.PositiveSmallIntegerField(null=True, blank=True)
 
     @property
     def remaining_quantity(self):
@@ -39,6 +53,43 @@ class PurchaseOrder(models.Model):
                 condition=models.Q(received_quantity__gte=0, received_quantity__lte=models.F("quantity")),
                 name="purchase_order_valid_received_balance",
             ),
+        ]
+
+
+class AdjustmentRequest(models.Model):
+    """A farmer's proposal to change the quantity or rate of an issued order before anything is received."""
+
+    class Reason(models.TextChoices):
+        WEATHER = "weather", "Weather or rain"
+        PARTIAL_HARVEST = "partial_harvest", "Partial harvest"
+        MARKET_RATE = "market_rate", "Market rate"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="adjustments")
+    request_key = models.UUIDField()
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    price_paise = models.PositiveIntegerField()
+    reason = models.CharField(max_length=16, choices=Reason)
+    note = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=9, choices=Status, default=Status.OPEN)
+    response = models.CharField(max_length=500, blank=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    resolved_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-id",)
+        constraints = [
+            models.UniqueConstraint(fields=["order", "request_key"], name="adjustment_request_once"),
+            models.UniqueConstraint(fields=["order"], condition=models.Q(status="open"), name="adjustment_one_open_per_order"),
+            models.CheckConstraint(condition=models.Q(quantity__gt=0, price_paise__gt=0), name="adjustment_positive_terms"),
         ]
 
 

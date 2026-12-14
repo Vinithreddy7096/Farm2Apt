@@ -61,3 +61,15 @@
 .p5-return form, form.p5-return { display: grid; gap: .65rem; }
 .p5-handover { margin: .35rem 0 0; padding: .45rem .65rem; border-radius: var(--f2a-radius); background: var(--f2a-surface-low); color: var(--f2a-primary-strong); font-size: .875rem; }
 .p5-handover strong { margin-right: .35rem; }
+
+.p5-stop video { display: block; width: 100%; max-height: 20rem; }
+
+/* Farmer application review (procurement) */
+.staff-application { display: grid; gap: .75rem; padding: .75rem; border-radius: var(--f2a-radius-card); background: var(--f2a-surface-low); }
+.staff-application h4 { margin: .25rem 0 0; font-family: var(--f2a-font-head); }
+.staff-photos { display: flex; flex-wrap: wrap; gap: .5rem; }
+.staff-photos img { width: 7rem; height: 5.25rem; object-fit: cover; border-radius: var(--f2a-radius); border: 1px solid var(--f2a-border); }
+
+/* Coordinator handover code shown to the driver */
+.handover-code { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.handover-code strong { font-family: var(--f2a-font-head); font-size: 2rem; letter-spacing: .3em; color: var(--f2a-primary); }

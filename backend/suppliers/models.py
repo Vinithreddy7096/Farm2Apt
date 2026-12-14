@@ -20,10 +20,16 @@ class SupplyOffer(models.Model):
         PIECE = "piece", "Piece"
         BUNCH = "bunch", "Bunch"
 
+    class Grade(models.TextChoices):
+        A = "A", "Grade A"
+        B = "B", "Grade B"
+
     class State(models.TextChoices):
         SUBMITTED = "submitted", "Submitted"
         REVIEWED = "reviewed", "Reviewed"
         DECLINED = "declined", "Declined"
+        # The farmer marked the lot unavailable before it became a purchase order.
+        WITHDRAWN = "withdrawn", "Withdrawn"
 
     supplier = models.ForeignKey(SupplierProfile, on_delete=models.CASCADE, related_name="offers")
     submission_key = models.UUIDField()
@@ -31,6 +37,7 @@ class SupplyOffer(models.Model):
     product = models.CharField(max_length=120)
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     unit = models.CharField(max_length=5, choices=Unit)
+    grade = models.CharField(max_length=1, choices=Grade, blank=True, default="")
     expected_price_paise = models.PositiveIntegerField()
     harvest_start = models.DateField()
     harvest_end = models.DateField()

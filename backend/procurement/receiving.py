@@ -16,6 +16,8 @@ def post_receipt(actor, order_id, request_key, unit, **dispositions):
     )
     if unit != order.unit:
         raise ValidationError({"unit": "Use the purchase order unit."})
+    if order.supplier_response == PurchaseOrder.SupplierResponse.DECLINED:
+        raise Conflict("The farmer declined this order.")
     existing = order.receipts.filter(request_key=request_key).first()
     if existing:
         if any(getattr(existing, field) != value for field, value in dispositions.items()):

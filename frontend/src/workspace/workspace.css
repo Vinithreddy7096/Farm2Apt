@@ -26,11 +26,8 @@
 @media (max-width: 40rem) { .workspace-header-label { display: none; } }
 .workspace-page { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); min-width: 0; }
 .workspace-page[hidden] { display: none; }
-/* The supplier workspace is a single reading column, so its settlements share that column. */
-.workspace-page--farmer { max-width: 42rem; width: 100%; margin-inline: auto; }
-.workspace-page--farmer > .intake-farmer { width: 100%; }
-.workspace-page--farmer .metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
-.workspace-page--farmer .p5-cards { grid-template-columns: 1fr; }
+/* The farmer app lays out its own sidebar and columns. */
+.workspace-page--farmer { width: 100%; }
 /* Narrow phones: smaller logo and button, and wrap instead of overflowing when fonts render wide. */
 @media (max-width: 26rem) {
   .workspace-header-row { flex-wrap: wrap; row-gap: .5rem; padding-block: .5rem; gap: .5rem; }

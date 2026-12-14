@@ -63,6 +63,14 @@
     {
       "source": "/workspaces/:workspace",
       "destination": "/index.html"
+    },
+    {
+      "source": "/workspaces/farmer/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/workspaces/driver/:path*",
+      "destination": "/index.html"
     }
   ]
 }

@@ -13,6 +13,8 @@ interface Settlement {
   total_paise: number;
   payout_reference: string | null;
   payout_evidence?: string;
+  paid_to?: string;
+  payout_account?: { holder_name: string; bank_name: string; account_number: string; ifsc: string; upi_id: string } | null;
   variance_paise?: number;
   lines: Array<{
     id: number;
@@ -61,6 +63,10 @@ function SettlementCard({ row, finance, busy, act }: {
       </div>
       <p className="settlement-total">{formatPaise(row.total_paise)}</p>
       {row.payout_reference && <p>Payout reference {row.payout_reference}</p>}
+      {row.paid_to && <p>Paid to {row.paid_to}</p>}
+      {finance && row.status !== "paid" && (row.payout_account
+        ? <p>Pay to {row.payout_account.holder_name} · {row.payout_account.bank_name} · {row.payout_account.account_number} · {row.payout_account.ifsc}{row.payout_account.upi_id ? ` · UPI ${row.payout_account.upi_id}` : ""}</p>
+        : <p className="p5-warning">The farmer has no verified bank account yet.</p>)}
       {row.payout_evidence && <p>Evidence {row.payout_evidence}</p>}
       {row.variance_paise !== undefined && row.variance_paise !== 0 && (
         <p className="p5-warning">Reconciliation variance {formatPaise(row.variance_paise)}</p>

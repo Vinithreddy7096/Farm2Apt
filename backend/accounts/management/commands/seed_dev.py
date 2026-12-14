@@ -40,9 +40,34 @@ class Command(BaseCommand):
             ApartmentMembership.objects.get_or_create(user=account(f"resident{suffix}"), apartment=apartment)
             SupplierProfile.objects.get_or_create(user=account(f"farmer{suffix}"))
             CoordinatorAssignment.objects.get_or_create(user=account(f"coordinator{suffix}"), apartment=apartment)
-        SupplierProfile.objects.get_or_create(
+        approved, _ = SupplierProfile.objects.get_or_create(
             user=account("farmer-approved"), defaults={"status": SupplierProfile.Status.APPROVED}
         )
+        self.seed_farmer_account(approved)
         for role in sorted(STAFF_ROLES):
             account(role, role)
         self.stdout.write("Synthetic pilot accounts are ready.")
+
+    @staticmethod
+    def seed_farmer_account(profile):
+        """Synthetic onboarding details so the approved farmer's workspace shows a complete account."""
+        from django.utils import timezone
+
+        from farmers.models import Farm, FarmerApplication, PayoutAccount
+
+        FarmerApplication.objects.get_or_create(supplier=profile, defaults={
+            "full_name": "Synthetic Grower", "mobile": "9000000001", "village": "Synthetic Village",
+            "district": "Ranga Reddy", "pin_code": "501503", "submitted_at": timezone.now(),
+        })
+        if not profile.farms.exists():
+            Farm.objects.create(
+                supplier=profile, name="Synthetic Farm", area_acres="4.50", farming_type="conventional",
+                irrigation=["borewell", "drip"], village="Synthetic Village", is_primary=True, season="year_round",
+                crops=[{"crop": "Tomatoes", "acres": "1.50"}, {"crop": "Okra", "acres": "1.00"}],
+            )
+        if not profile.payout_accounts.exists():
+            PayoutAccount.objects.create(
+                supplier=profile, holder_name="Synthetic Grower", bank_name="Synthetic Bank",
+                account_number="000000004829", ifsc="SYNB0000001", status=PayoutAccount.Status.VERIFIED,
+                is_primary=True, verified_at=timezone.now(),
+            )

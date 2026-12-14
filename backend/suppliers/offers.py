@@ -9,6 +9,8 @@ from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
+from procurement.models import PurchaseOrder
+
 from .access import IsProcurement, own_profile, require_approved
 from .models import SupplyOffer
 from .serializers import OfferFields, OfferFilters, OfferReview, OfferSerializer, OfferSubmission, StaffOfferSerializer
@@ -19,8 +21,12 @@ from .serializers import OfferFields, OfferFilters, OfferReview, OfferSerializer
 def supplier_offers(request):
     if request.method == "GET":
         supplier = own_profile(request.user)
-        return Response(OfferSerializer(supplier.offers.all(), many=True).data)
+        return Response(OfferSerializer(_offers(supplier), many=True).data)
     return submit_offer(request)
+
+
+def _offers(supplier):
+    return supplier.offers.select_related("purchase_order").prefetch_related("photos")
 
 
 @transaction.atomic
@@ -47,7 +53,7 @@ def submit_offer(request):
 def supplier_offer(request, pk):
     if request.method == "GET":
         supplier = own_profile(request.user)
-        return Response(OfferSerializer(get_object_or_404(supplier.offers, pk=pk)).data)
+        return Response(OfferSerializer(get_object_or_404(_offers(supplier), pk=pk)).data)
     return amend_offer(request, pk)
 
 
@@ -92,3 +98,21 @@ def review_offer(request, pk):
     offer.reviewed_at = timezone.now()
     offer.save(update_fields=["state", "review_reason", "reviewed_by", "reviewed_at", "updated_at"])
     return Response(StaffOfferSerializer(offer).data)
+
+
+@never_cache
+@api_view(["POST"])
+@transaction.atomic
+def withdraw_offer(request, pk):
+    """The farmer marks a listed lot unavailable. A lot that already became a purchase order cannot be withdrawn."""
+    supplier = own_profile(request.user, lock=True)
+    offer = get_object_or_404(supplier.offers.select_for_update(), pk=pk)
+    if offer.state == SupplyOffer.State.WITHDRAWN:
+        return Response(OfferSerializer(offer).data)
+    if offer.state not in (SupplyOffer.State.SUBMITTED, SupplyOffer.State.REVIEWED):
+        return Response({"detail": "Only listed produce can be marked unavailable."}, status=409)
+    if PurchaseOrder.objects.filter(offer=offer).exists():
+        return Response({"detail": "This lot is already on a purchase order. Respond to the order instead."}, status=409)
+    offer.state = SupplyOffer.State.WITHDRAWN
+    offer.save(update_fields=["state", "updated_at"])
+    return Response(OfferSerializer(_offers(supplier).get(pk=pk)).data)

@@ -30,6 +30,18 @@ test("Finance records a payout reference and a farmer sees it in private history
         return route.fulfill({ json: { cycles: [] } });
       case "/api/v1/supplier/settlements/":
         return route.fulfill({ json: [settlement()] });
+      case "/api/v1/supplier/application/":
+        return route.fulfill({ json: {
+          supplier_id: 1, status: "approved", editable: false, submitted_at: null, review_reason: "", missing: [],
+          hub: { name: "", configured: false, radius_km: 50 }, supplier_type: "individual", full_name: "Sample Grower",
+          mobile: "9000000001", village: "Sample Village", district: "Ranga Reddy", pin_code: "501503", fpo_name: "",
+          language: "en", notify_new_orders: true, notify_pickup: true, notify_settlements: true, notify_voice_calls: false,
+        } });
+      case "/api/v1/supplier/purchase-orders/":
+      case "/api/v1/supplier/offers/":
+      case "/api/v1/supplier/payout-accounts/":
+      case "/api/v1/supplier/farms/":
+        return route.fulfill({ json: [] });
       default:
         return route.fulfill({ status: 404 });
     }
@@ -42,8 +54,8 @@ test("Finance records a payout reference and a farmer sees it in private history
   await expect(page.getByText("Payout reference SIM-REHEARSAL-1")).toBeVisible();
 
   role = "farmer";
-  await page.goto("/workspaces/farmer");
-  await expect(page.getByRole("heading", { name: "My settlements" })).toBeVisible();
+  await page.goto("/workspaces/farmer/payments/settlements#completed");
+  await expect(page.getByRole("heading", { name: "Settlements", level: 1 })).toBeVisible();
   await expect(page.getByText("Payout reference SIM-REHEARSAL-1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve settlement" })).toHaveCount(0);
 });

@@ -12,6 +12,20 @@ STAGED_CHECKOUT_ENABLED = LOCAL or (ENVIRONMENT == "staging" and os.getenv("STAG
 CHECKOUT_PAUSED = os.getenv("CHECKOUT_PAUSED") == "1"
 WORKER_STALE_SECONDS = int(os.getenv("WORKER_STALE_SECONDS", "60"))
 OPERATIONS_BACKLOG_SECONDS = int(os.getenv("OPERATIONS_BACKLOG_SECONDS", "300"))
+# The collection hub farms deliver to. Unset, the app does not show farm-to-hub distances.
+PROCUREMENT_HUB_NAME = os.getenv("PROCUREMENT_HUB_NAME", "").strip()
+_hub_location = os.getenv("PROCUREMENT_HUB_LOCATION", "").strip()
+PROCUREMENT_HUB_LOCATION = None
+if _hub_location:
+    try:
+        PROCUREMENT_HUB_LOCATION = tuple(float(part) for part in _hub_location.split(","))
+    except ValueError:
+        PROCUREMENT_HUB_LOCATION = ()
+    if len(PROCUREMENT_HUB_LOCATION) != 2:
+        raise ImproperlyConfigured("PROCUREMENT_HUB_LOCATION must be 'latitude,longitude'.")
+PROCUREMENT_RADIUS_KM = int(os.getenv("PROCUREMENT_RADIUS_KM", "50"))
+# Largest photo or PDF a farmer can upload, after the app shrinks photos in the browser.
+SUPPLIER_UPLOAD_MAX_BYTES = 5 * 1024 * 1024
 if WORKER_STALE_SECONDS <= 0 or OPERATIONS_BACKLOG_SECONDS <= 0:
     raise ImproperlyConfigured("Operations alert thresholds must be positive.")
 # Hosted rehearsals can opt in to the sandbox payment simulator and notification outbox. Production never can.
@@ -54,6 +68,8 @@ INSTALLED_APPS = [
     "reporting",
     "operations",
     "residents",
+    "farmers",
+    "logistics",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [
@@ -63,6 +79,11 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 ]
+
+VERIFIED_COLLECTION = os.getenv("VERIFIED_COLLECTION") == "1"
+COLLECTION_SECRET = os.getenv("COLLECTION_SECRET", "")
+if VERIFIED_COLLECTION and not COLLECTION_SECRET:
+    raise ImproperlyConfigured("Set COLLECTION_SECRET to enable verified collection.")
 
 database_url = os.getenv("DATABASE_URL")
 if not database_url:
@@ -95,5 +116,5 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_THROTTLE_RATES": {"apartment_registration": "10/hour", "launch_waitlist": "20/hour", "join_code": "30/hour"},
+    "DEFAULT_THROTTLE_RATES": {"apartment_registration": "10/hour", "launch_waitlist": "20/hour", "join_code": "30/hour", "supplier_apply": "10/hour"},
 }

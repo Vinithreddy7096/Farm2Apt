@@ -8,6 +8,8 @@ from rest_framework.exceptions import APIException, ValidationError
 from inventory.models import Movement
 from procurement.models import PurchaseOrder
 
+from farmers.services import paid_to
+
 from .models import PayableLine, Settlement
 
 
@@ -70,7 +72,7 @@ def approve(settlement_id, actor):
 
 @transaction.atomic
 def record_payout(settlement_id, actor, reference, evidence=""):
-    settlement = get_object_or_404(Settlement.objects.select_for_update(), pk=settlement_id)
+    settlement = get_object_or_404(Settlement.objects.select_for_update().select_related("order"), pk=settlement_id)
     if settlement.status == Settlement.Status.PAID:
         if (settlement.payout_reference, settlement.payout_evidence) != (reference, evidence):
             raise SettlementConflict("A different payout was already recorded.")
@@ -82,9 +84,10 @@ def record_payout(settlement_id, actor, reference, evidence=""):
     settlement.paid_by = actor
     settlement.payout_reference = reference
     settlement.payout_evidence = evidence
+    settlement.paid_to = paid_to(settlement.order.supplier_id)
     try:
         with transaction.atomic():
-            settlement.save(update_fields=("status", "paid_at", "paid_by", "payout_reference", "payout_evidence"))
+            settlement.save(update_fields=("status", "paid_at", "paid_by", "payout_reference", "payout_evidence", "paid_to"))
     except IntegrityError as exc:
         if Settlement.objects.filter(payout_reference=reference).exists():
             raise SettlementConflict("This reference belongs to another settlement.") from exc

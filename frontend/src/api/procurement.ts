@@ -11,6 +11,21 @@ export interface ReceivingOrder {
   quantity: string;
   received_quantity: string;
   remaining_quantity: string;
+  pickup_at: string | null;
+  supplier_response: "pending" | "accepted" | "declined";
+  ready_at: string | null;
+  crates: number | null;
+  pickup?: import("../fulfillment/DriverPanels").PickupSummary | null;
+}
+export interface OrderAdjustment {
+  id: number;
+  quantity: string;
+  price_paise: number;
+  reason: string;
+  note: string;
+  status: "open" | "approved" | "rejected" | "withdrawn";
+  response: string;
+  created_at: string;
 }
 export interface Order extends ReceivingOrder {
   offer_id: number;
@@ -18,8 +33,11 @@ export interface Order extends ReceivingOrder {
   original_quantity: string;
   original_price_paise: number;
   price_paise: number;
+  responded_at: string | null;
+  response_reason: string;
+  adjustments: OrderAdjustment[];
   history: Array<{
-    action: "created" | "terms_changed" | "issued";
+    action: string;
     actor_id: number | null;
     reason: string;
     before: Partial<Terms>;

@@ -1,3 +1,4 @@
+import { pickupLine } from "../fulfillment/DriverPanels";
 import { useEffect, useState } from "react";
 import { intakeRequest } from "../api/intake";
 import { staffError, type ReceivingDetail, type ReceivingOrder } from "../api/procurement";
@@ -73,6 +74,7 @@ export default function WarehouseReceiving({ heading }: { heading: "h1" | "h2" }
                 <div><dt>Received</dt><dd>{item.received_quantity} {item.unit}</dd></div>
                 <div><dt>Open</dt><dd className="facts-accent">{item.remaining_quantity} {item.unit}</dd></div>
               </dl>
+              {item.pickup && <p className="intake-muted">{pickupLine(item.pickup)}</p>}
               <button type="button" className="intake-outline" disabled={saving || loading}
                 aria-pressed={order?.id === item.id} onClick={() => void choose(item.id)}>
                 <span aria-hidden="true">Receive order</span><span className="sr-only">Receive {item.product}</span>

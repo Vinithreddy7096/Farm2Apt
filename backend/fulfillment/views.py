@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Prefetch
 from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
@@ -9,10 +10,11 @@ from communities.access import assigned_apartments
 from orders.models import Order, OrderLine
 from orders.serializers import preferences_data, timestamp
 
+from .credentials import CollectionError
 from .models import Fulfillment
-from .serializers import AssignmentInput, HandoffInput, PickPackInput, ReturnInput
+from .serializers import AssignmentInput, CollectionHandoffInput, HandoffInput, PickPackInput, ReturnInput
 from .services import (
-    DISPATCHED_STATES, assign_driver, available_drivers, decide_return, dispatch_order,
+    DISPATCHED_STATES, assign_driver, available_drivers, confirm_drop_off, decide_return, dispatch_order,
     eligible_for_warehouse, pack_order, pick_order, record_handoff,
 )
 
@@ -103,6 +105,8 @@ def _stop_data(fulfillment, lines=None):
         "ends_at": timestamp(order.ends_at),
         "state": fulfillment.state,
         "handoff_at": timestamp(fulfillment.handoff_at),
+        **({"verified_collection": True, "drop_off_at": timestamp(fulfillment.drop_off_at)}
+           if settings.VERIFIED_COLLECTION else {}),
         "delivery": _delivery_terms(order),
         "items": [
             {"product_name": line.product_name, "name": line.name, "quantity": line.fulfillment_line.packed_quantity}
@@ -164,9 +168,29 @@ def driver_stops(request):
 @api_view(["POST"])
 @permission_classes([IsDriver])
 def handoff(request, order_id):
-    payload = HandoffInput(data=request.data)
+    return _record_stop(request, order_id)
+
+
+def _record_stop(request, order_id, *, coordinator=False):
+    serializer = CollectionHandoffInput if settings.VERIFIED_COLLECTION else HandoffInput
+    payload = serializer(data=request.data)
     payload.is_valid(raise_exception=True)
-    return Response(_stop_data(record_handoff(order_id, request.user, **payload.validated_data)))
+    result = record_handoff(order_id, request.user, coordinator=coordinator, **payload.validated_data)
+    return result.response() if isinstance(result, CollectionError) else Response(_stop_data(result))
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([IsDriver])
+def drop_off(request, order_id):
+    return Response(_stop_data(confirm_drop_off(order_id, request.user)))
+
+
+@never_cache
+@api_view(["POST"])
+@permission_classes([IsCoordinator])
+def coordinator_handoff(request, order_id):
+    return _record_stop(request, order_id, coordinator=True)
 
 
 @never_cache

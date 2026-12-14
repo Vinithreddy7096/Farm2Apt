@@ -5,6 +5,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from accounts.access import workspace_roles
+from farmers.models import PayoutAccount
 from payments.views import IsFinance
 from procurement.models import PurchaseOrder
 
@@ -22,12 +23,14 @@ class PayoutInput(serializers.Serializer):
     evidence = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
 
-def projection(row, *, finance):
+def projection(row, *, finance, payout_accounts=None):
     total = total_paise(row)
     result = {
         "id": row.pk, "order_id": row.order_id, "product": row.order.product, "unit": row.order.unit,
         "status": row.status, "total_paise": row.approved_total_paise if row.approved_total_paise is not None else total,
         "approved_at": row.approved_at, "paid_at": row.paid_at, "payout_reference": row.payout_reference,
+        "created_at": row.created_at, "paid_to": row.paid_to, "rate_paise": row.order.price_paise,
+        "order_quantity": str(row.order.quantity), "original_price_paise": row.order.original_price_paise,
         "lines": [
             {"id": line.pk, "receipt_id": line.source.lot.receipt_id, "source_id": line.source_id,
              "acceptance": line.source.action, "quantity": str(line.quantity), "rate_paise": line.rate_paise,
@@ -41,16 +44,30 @@ def projection(row, *, finance):
         ],
     }
     if finance:
+        account = payout_accounts.get(row.order.supplier_id) if payout_accounts is not None else None
         result.update(supplier_id=row.order.supplier_id, approved_by=row.approved_by_id,
                       paid_by=row.paid_by_id, payout_evidence=row.payout_evidence,
-                      variance_paise=total - result["total_paise"])
+                      variance_paise=total - result["total_paise"],
+                      payout_account=account and {
+                          "holder_name": account.holder_name, "bank_name": account.bank_name,
+                          "account_number": account.account_number, "ifsc": account.ifsc, "upi_id": account.upi_id,
+                      })
     return result
 
 
+def verified_accounts(rows):
+    """The verified primary account of each supplier, which finance pays into."""
+    suppliers = {row.order.supplier_id for row in rows}
+    accounts = PayoutAccount.objects.filter(
+        supplier_id__in=suppliers, active=True, is_primary=True, status=PayoutAccount.Status.VERIFIED,
+    )
+    return {account.supplier_id: account for account in accounts}
+
+
 def project_rows(rows, *, finance):
-    return [projection(row, finance=finance) for row in rows.select_related("order").prefetch_related(
-        "lines__source__lot", "adjustments",
-    )]
+    rows = list(rows.select_related("order").prefetch_related("lines__source__lot", "adjustments"))
+    accounts = verified_accounts(rows) if finance else None
+    return [projection(row, finance=finance, payout_accounts=accounts) for row in rows]
 
 
 @never_cache
@@ -87,14 +104,14 @@ def sync(request, order_id):
 def adjustment(request, pk):
     data = AdjustmentInput(data=request.data)
     data.is_valid(raise_exception=True)
-    return Response(projection(adjust(pk, request.user, **data.validated_data), finance=True))
+    return Response(project_rows(Settlement.objects.filter(pk=adjust(pk, request.user, **data.validated_data).pk), finance=True)[0])
 
 
 @never_cache
 @api_view(["POST"])
 @permission_classes([IsFinance])
 def approval(request, pk):
-    return Response(projection(approve(pk, request.user), finance=True))
+    return Response(project_rows(Settlement.objects.filter(pk=approve(pk, request.user).pk), finance=True)[0])
 
 
 @never_cache
@@ -103,4 +120,4 @@ def approval(request, pk):
 def payout(request, pk):
     data = PayoutInput(data=request.data)
     data.is_valid(raise_exception=True)
-    return Response(projection(record_payout(pk, request.user, **data.validated_data), finance=True))
+    return Response(project_rows(Settlement.objects.filter(pk=record_payout(pk, request.user, **data.validated_data).pk), finance=True)[0])

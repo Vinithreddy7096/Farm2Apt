@@ -2,6 +2,7 @@ import { useState } from "react";
 import StaffCampaigns from "../campaigns/StaffCampaigns";
 import StaffCatalog from "../catalog/StaffCatalog";
 import ProcurementPortal from "../intake/ProcurementPortal";
+import { SupplierTickets } from "../intake/StaffFarmers";
 import PurchaseOrders from "./PurchaseOrders";
 import ResidentOrders from "./ResidentOrders";
 import OperationsHealth from "./OperationsHealth";
@@ -9,6 +10,7 @@ import OperationsHealth from "./OperationsHealth";
 const panels = {
   "Supplier intake": ProcurementPortal,
   "Purchase orders": PurchaseOrders,
+  "Farmer support": SupplierTickets,
   "Catalog": StaffCatalog,
   "Resident orders": ResidentOrders,
   "Campaigns": StaffCampaigns,

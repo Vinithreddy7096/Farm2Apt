@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.core.exceptions import ObjectDoesNotExist
 from rest_framework import serializers
 
 from accounts.models import SupplierProfile
@@ -15,9 +16,21 @@ class SupplierProfileSerializer(serializers.ModelSerializer):
 
 class StaffSupplierProfileSerializer(SupplierProfileSerializer):
     username = serializers.CharField(source="user.username")
+    application = serializers.SerializerMethodField()
 
     class Meta(SupplierProfileSerializer.Meta):
-        fields = ("id", "status", "username")
+        fields = ("id", "status", "username", "application")
+
+    def get_application(self, profile):
+        try:
+            application = profile.application
+        except ObjectDoesNotExist:
+            return None
+        return {
+            "full_name": application.full_name, "supplier_type": application.supplier_type,
+            "village": application.village, "district": application.district,
+            "submitted_at": application.submitted_at,
+        }
 
 
 class ReasonSerializer(serializers.Serializer):
@@ -34,7 +47,7 @@ class OfferFields(serializers.ModelSerializer):
 
     class Meta:
         model = SupplyOffer
-        fields = ("product", "unit", "quantity", "expected_price_paise", "harvest_start", "harvest_end")
+        fields = ("product", "unit", "quantity", "expected_price_paise", "harvest_start", "harvest_end", "grade")
 
     def validate(self, attrs):
         start = attrs.get("harvest_start", getattr(self.instance, "harvest_start", None))
@@ -52,10 +65,23 @@ class OfferSubmission(OfferFields):
 
 
 class OfferSerializer(OfferFields):
+    purchase_order_id = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
+
     class Meta(OfferFields.Meta):
         fields = (
-            "id", *OfferFields.Meta.fields, "state", "created_at", "updated_at", "reviewed_at", "review_reason"
+            "id", *OfferFields.Meta.fields, "state", "created_at", "updated_at", "reviewed_at", "review_reason",
+            "purchase_order_id", "photos",
         )
+
+    def get_purchase_order_id(self, offer):
+        try:
+            return offer.purchase_order.pk
+        except ObjectDoesNotExist:
+            return None
+
+    def get_photos(self, offer):
+        return [photo.pk for photo in offer.photos.all()]
 
 
 class StaffOfferSerializer(OfferSerializer):

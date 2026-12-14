@@ -52,3 +52,6 @@
   .resources .resource-doc-grid { display: block; }
   .resources .hiw-panel { break-inside: avoid; box-shadow: none; }
 }
+.farmer-start-points { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.farmer-start-points li { display: flex; align-items: center; gap: .5rem; color: var(--f2a-primary); font-weight: 600; }
+.farmer-start .hiw-button { width: fit-content; }
