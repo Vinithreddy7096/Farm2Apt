@@ -79,6 +79,11 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 ]
 
+VERIFIED_COLLECTION = os.getenv("VERIFIED_COLLECTION") == "1"
+COLLECTION_SECRET = os.getenv("COLLECTION_SECRET", "")
+if VERIFIED_COLLECTION and not COLLECTION_SECRET:
+    raise ImproperlyConfigured("Set COLLECTION_SECRET to enable verified collection.")
+
 database_url = os.getenv("DATABASE_URL")
 if not database_url:
     raise ImproperlyConfigured("Set the backend DATABASE_URL.")

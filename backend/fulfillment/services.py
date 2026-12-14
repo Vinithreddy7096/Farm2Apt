@@ -1,5 +1,6 @@
 import secrets
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F, Sum
@@ -8,12 +9,14 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
 from accounts.access import staff_roles
+from accounts.models import CoordinatorAssignment
 from campaigns.models import Campaign
 from inventory.services import InventoryConflict, lock_lot, record_movement, settle_reservation
 from orders.models import Order
 from payments.models import PaymentAttempt, Refund
 from payments.services import PaymentConflict, enqueue_refund
 
+from . import credentials
 from .models import Fulfillment, FulfillmentEvent, FulfillmentLine, StockReturn
 
 
@@ -179,11 +182,18 @@ def _refund(order, stage, amount_paise, reason):
 
 
 @transaction.atomic
-def record_handoff(order_id, actor, outcome, proof, pin=None):
+def record_handoff(order_id, actor, outcome, proof="", pin=None, *, coordinator=False,
+                   method=None, credential=None, request_key=None):
+    if settings.VERIFIED_COLLECTION:
+        return _verified_handoff(order_id, actor, outcome, proof, coordinator, method, credential, request_key)
+    if coordinator:
+        raise FulfillmentConflict("Verified collection is unavailable.")
     # Object-level access is checked before fetching or locking another driver's order.
     get_object_or_404(Fulfillment, order_id=order_id, driver=actor, state__in=DISPATCHED_STATES)
     order = _qualified_order(order_id)
     fulfillment = get_object_or_404(Fulfillment, order=order, driver=actor, state__in=DISPATCHED_STATES)
+    if fulfillment.drop_off_at:
+        raise FulfillmentConflict("This order is with the apartment coordinator.")
     if pin is not None and outcome == Fulfillment.State.DELIVERED:
         if not secrets.compare_digest(pin, order.pickup_pin):
             raise FulfillmentConflict("That pickup PIN does not match this order.")
@@ -193,6 +203,64 @@ def record_handoff(order_id, actor, outcome, proof, pin=None):
             raise FulfillmentConflict("This stop already has a different recorded handoff.")
         return fulfillment
 
+    return _finish_handoff(order, fulfillment, actor, outcome, proof)
+
+
+@transaction.atomic
+def confirm_drop_off(order_id, actor):
+    get_object_or_404(Fulfillment, order_id=order_id, driver=actor, state__in=DISPATCHED_STATES)
+    if not settings.VERIFIED_COLLECTION:
+        raise FulfillmentConflict("Verified collection is unavailable.")
+    order = _qualified_order(order_id)
+    fulfillment = get_object_or_404(Fulfillment, order=order, driver=actor)
+    if not _building_handover(order):
+        raise FulfillmentConflict("This stop requires a doorstep handoff.")
+    if fulfillment.drop_off_at is not None:
+        return fulfillment
+    if fulfillment.state != Fulfillment.State.DISPATCHED:
+        raise FulfillmentConflict("This stop is no longer dispatched.")
+    fulfillment.drop_off_at = timezone.now()
+    fulfillment.save(update_fields=["drop_off_at"])
+    _record(fulfillment, actor, "drop_off")
+    return fulfillment
+
+
+def _building_handover(order):
+    return order.handover in (Order.Handover.LOBBY, Order.Handover.SECURITY)
+
+
+def _verified_handoff(order_id, actor, outcome, proof, coordinator, method, credential, request_key):
+    scope = Fulfillment.objects.filter(state__in=DISPATCHED_STATES)
+    if coordinator:
+        scope = scope.filter(order__apartment__pilot_approved=True, order__apartment__coordinatorassignment__user=actor,
+                             order__apartment__coordinatorassignment__active=True)
+    else:
+        scope = scope.filter(driver=actor)
+    get_object_or_404(scope, pk=order_id)
+    order = _qualified_order(order_id)
+    fulfillment = get_object_or_404(scope, order=order)
+    if coordinator:
+        get_object_or_404(
+            CoordinatorAssignment.objects.select_for_update(),
+            user=actor, apartment=order.apartment, active=True, apartment__pilot_approved=True,
+        )
+        if not _building_handover(order) or not fulfillment.drop_off_at or outcome != Fulfillment.State.DELIVERED:
+            raise FulfillmentConflict("Only confirmed apartment drop-offs can be collected here.")
+    elif fulfillment.drop_off_at:
+        raise FulfillmentConflict("This order is with the apartment coordinator.")
+    if outcome == Fulfillment.State.FAILED:
+        if fulfillment.state in HANDOFF_STATES:
+            if fulfillment.state == outcome and fulfillment.proof == proof:
+                return fulfillment
+            raise FulfillmentConflict("This stop already has a recorded handoff.")
+        return _finish_handoff(order, fulfillment, actor, outcome, proof)
+    result = credentials.verify(fulfillment, actor, method, credential, request_key)
+    if result is not None:
+        return result
+    return _finish_handoff(order, fulfillment, actor, outcome, f"Pickup verified by {method.upper()}")
+
+
+def _finish_handoff(order, fulfillment, actor, outcome, proof):
     failed = outcome == Fulfillment.State.FAILED
     refund_paise = fulfillment.refund_paise
     details = {}

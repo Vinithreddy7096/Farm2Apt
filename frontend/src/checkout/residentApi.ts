@@ -73,6 +73,7 @@ export interface ResidentOrder extends OrderQuote {
   preferences?: DeliveryPreferences;
   tracking?: OrderTracking;
   pickup_pin?: string;
+  collection_available?: boolean;
   cancellation?: {
     self_service_until: string | null;
     self_service_available: boolean;

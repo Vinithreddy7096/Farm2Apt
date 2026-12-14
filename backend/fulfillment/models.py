@@ -16,6 +16,9 @@ class Fulfillment(models.Model):
     state = models.CharField(max_length=10, choices=State, default=State.PICKED)
     driver = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
     dispatched_at = models.DateTimeField(null=True)
+    drop_off_at = models.DateTimeField(null=True)
+    verification_failures = models.PositiveSmallIntegerField(default=0)
+    verification_locked_until = models.DateTimeField(null=True)
     handoff_at = models.DateTimeField(null=True)
     proof = models.CharField(max_length=500, blank=True)
     refund_paise = models.PositiveBigIntegerField(default=0)
@@ -34,6 +37,38 @@ class Fulfillment(models.Model):
                 name="fulfillment_state_consistent",
             )
         ]
+
+
+class CollectionCredential(models.Model):
+    fulfillment = models.ForeignKey(Fulfillment, on_delete=models.CASCADE, related_name="credentials")
+    version = models.UUIDField(unique=True)
+    pin_digest = models.CharField(max_length=64)
+    qr_digest = models.CharField(max_length=64)
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    retired_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["fulfillment"], condition=Q(retired_at__isnull=True),
+                name="one_active_collection_credential",
+            ),
+        ]
+        indexes = [models.Index(fields=["fulfillment", "issued_at"], name="collection_issue_time")]
+
+
+class CollectionReceipt(models.Model):
+    fulfillment = models.OneToOneField(Fulfillment, on_delete=models.PROTECT, related_name="collection_receipt")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_key = models.UUIDField()
+    fingerprint = models.CharField(max_length=64)
+
+
+class CollectionAttemptBudget(models.Model):
+    actor = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    starts_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
 
 
 class FulfillmentLine(models.Model):

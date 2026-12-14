@@ -15,6 +15,7 @@ Live payments are on hold pending approval and supporting evidence. This registe
 | Notification channel integration | Engineering and Support | Not built. Only the sandbox outbox exists. | Connect the approved messaging provider and templates, verify opt-in, delivery, retries, and failure handling with test recipients, and record the evidence before any live pilot. |
 | Return quality runbook | Operations | Draft awaiting approval | Set the quality criteria and complete the approval record in [Returned stock quality decision](runbooks/return-quality.md). |
 | Phase 5 hosted rehearsal | Engineering | Ready to run once staging has the worker, Redis, and sandbox settings | Follow the Phase 5 section of the [staging runbook](runbooks/staging.md) and attach the rehearsal evidence file. |
+| Verified order collection | Community and Engineering | Local rehearsal only | Verify QR scanning on a physical Android device and PIN fallback on mobile Safari before enabling. See the [verified collection runbook](runbooks/verified-collection.md). |
 
 ## Week 2 handoff
 

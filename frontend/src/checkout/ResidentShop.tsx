@@ -744,7 +744,7 @@ export default function ResidentShop({ heading: Heading = "h1" }: { heading?: "h
                         </ul>
                       )}
                     </section>
-                    <PickupPass order={order} />
+                    <PickupPass order={order} onOrderUpdate={setOrder} />
                     <div className="order-detail-actions">
                       {extras.tickets && (
                         <button type="button" className="shop-outline" onClick={() => askForHelp(order.id)}>

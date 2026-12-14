@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { IntakeError, intakeRequest } from "../api/intake";
+import useOnline from "./useOnline";
 import QrCode from "../brand/QrCode";
 import { campaignLabel, formatIndiaTime } from "../campaigns/campaign";
 import {
@@ -71,8 +73,9 @@ export function OrderTimeline({ tracking }: { tracking: OrderTracking }) {
 }
 
 /** The resident's pickup pass: a QR code and the 4-digit PIN the driver or security desk checks. */
-export function PickupPass({ order }: { order: ResidentOrder }) {
+export function PickupPass({ order, onOrderUpdate }: { order: ResidentOrder; onOrderUpdate: (order: ResidentOrder) => void }) {
   const [copied, setCopied] = useState(false);
+  if (order.collection_available) return <CollectionPass key={order.id} orderId={order.id} onOrderUpdate={onOrderUpdate} />;
   if (!order.pickup_pin) return null;
   const pin = order.pickup_pin;
   return (
@@ -88,6 +91,83 @@ export function PickupPass({ order }: { order: ResidentOrder }) {
         }}>{copied ? "PIN copied" : "Copy PIN"}</button>
       </div>
       <QrCode text={`Farm2Apartment order #${order.id} · pickup PIN ${pin}`} label={`Pickup QR code for order ${order.id}`} />
+    </section>
+  );
+}
+
+interface CollectionCode {
+  pin: string;
+  qr_token: string;
+  expires_at: string;
+}
+
+function CollectionPass({ orderId, onOrderUpdate }: { orderId: number; onOrderUpdate: (order: ResidentOrder) => void }) {
+  const online = useOnline();
+  const [code, setCode] = useState<CollectionCode>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!code) return;
+    const timer = setTimeout(() => {
+      setCode(undefined);
+      setMessage("Your collection code expired. Request a new one.");
+    }, Math.max(0, Date.parse(code.expires_at) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [code]);
+
+  useEffect(() => {
+    if (!online || !code) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function checkStatus() {
+      try {
+        const updated = await intakeRequest<ResidentOrder>(`orders/${orderId}/`);
+        if (active && !updated.collection_available) {
+          setCode(undefined);
+          onOrderUpdate(updated);
+          return;
+        }
+      } catch {
+        // The expiry timer still removes the code when status is unavailable.
+      }
+      if (active) timer = setTimeout(() => void checkStatus(), 5000);
+    }
+    timer = setTimeout(() => void checkStatus(), 5000);
+    return () => { active = false; clearTimeout(timer); };
+  }, [code, online, orderId, onOrderUpdate]);
+
+  async function issue() {
+    setBusy(true);
+    setMessage("");
+    try {
+      setCode(await intakeRequest<CollectionCode>(`orders/${orderId}/collection-credential/`, { method: "POST", body: {} }));
+    } catch (cause) {
+      if (!(cause instanceof IntakeError) || cause.status === 0 || cause.status >= 500) setCode(undefined);
+      const retryAt = cause instanceof IntakeError ? cause.fields.retry_at : undefined;
+      setMessage(retryAt ? `Try again after ${formatIndiaTime(retryAt)} or contact support.`
+        : cause instanceof Error ? cause.message : "Could not get a collection code.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="pickup-pass" aria-labelledby={`pickup-${orderId}`}>
+      <div>
+        <h3 id={`pickup-${orderId}`}>Collection code</h3>
+        {online && code && <>
+          <p>Show this PIN or QR code when you receive your order.</p>
+          <p className="pickup-pin" aria-label={`Pickup PIN ${code.pin.split("").join(" ")}`}>{code.pin}</p>
+          <p className="shop-muted">Expires {formatIndiaTime(code.expires_at)}</p>
+        </>}
+        {!online && <p role="status">Reconnect to show a collection code.</p>}
+        {message && <p role="status">{message}</p>}
+        <button type="button" className="shop-outline" disabled={busy || !online} onClick={() => void issue()}>
+          {code ? "Generate new code" : "Show collection code"}
+        </button>
+      </div>
+      {online && code && <QrCode text={code.qr_token} label={`Collection QR code for order ${orderId}`} />}
     </section>
   );
 }
