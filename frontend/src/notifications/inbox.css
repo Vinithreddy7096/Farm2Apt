@@ -1,0 +1,17 @@
+﻿.workspace-header-actions { display: flex; align-items: center; gap: .5rem; }
+.workspace-shell button.inbox-trigger { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; }
+.inbox-badge { padding: .1rem .35rem; border-radius: 1rem; background: var(--f2a-primary, #275b3a); color: white; }
+.inbox-panel { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(100vw, 28rem); max-width: none;
+  height: 100dvh; max-height: none; box-sizing: border-box; background: var(--f2a-surface, #fff);
+  color: var(--f2a-ink, #18251c); padding: 1rem; border: 0; overflow-y: auto; }
+.inbox-panel::backdrop { background: rgb(0 0 0 / .32); }
+.inbox-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.inbox-heading h2 { margin: 0; font-size: 1.25rem; }
+.inbox-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-block: .75rem; }
+.inbox-panel button { min-height: 44px; }
+.inbox-panel button[aria-pressed="true"] { font-weight: 700; }
+.inbox-list { padding: 0; list-style: none; }
+.inbox-list li { padding: .75rem 0; border-block-start: 1px solid var(--f2a-outline, #dce6dc); }
+.inbox-list p { margin-block: .3rem; overflow-wrap: anywhere; }
+.inbox-list small { text-transform: capitalize; }
+.inbox-unread { font-size: .8rem; font-weight: 600; }

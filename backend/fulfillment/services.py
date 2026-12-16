@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
+from notifications.inbox_service import publish_notice
 from accounts.access import staff_roles
 from accounts.models import CoordinatorAssignment
 from campaigns.models import Campaign
@@ -165,6 +166,8 @@ def dispatch_order(order_id, actor):
     fulfillment.refund_paise = short_paise
     fulfillment.save(update_fields=["state", "dispatched_at", "refund_paise"])
     _record(fulfillment, actor, "dispatch", driver_id=fulfillment.driver_id, refund_paise=short_paise)
+    publish_notice("order_dispatched", order)
+    publish_notice("delivery_dispatched", order)
     return fulfillment
 
 
@@ -222,6 +225,7 @@ def confirm_drop_off(order_id, actor):
     fulfillment.drop_off_at = timezone.now()
     fulfillment.save(update_fields=["drop_off_at"])
     _record(fulfillment, actor, "drop_off")
+    publish_notice("collection_ready", order)
     return fulfillment
 
 
@@ -279,7 +283,9 @@ def _finish_handoff(order, fulfillment, actor, outcome, proof):
     fulfillment.save(update_fields=["state", "handoff_at", "proof", "refund_paise"])
     _record(fulfillment, actor, outcome, refund_paise=refund_paise, **details)
     from notifications.services import queue_order_update
-    queue_order_update(order, "handoff_failed" if failed else "delivered")
+    event = "handoff_failed" if failed else "delivered"
+    queue_order_update(order, event)
+    publish_notice(event, order)
     return fulfillment
 
 

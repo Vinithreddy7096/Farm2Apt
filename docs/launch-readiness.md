@@ -17,6 +17,8 @@ Live payments are on hold pending approval and supporting evidence. This registe
 | Phase 5 hosted rehearsal | Engineering | Ready to run once staging has the worker, Redis, and sandbox settings | Follow the Phase 5 section of the [staging runbook](runbooks/staging.md) and attach the rehearsal evidence file. |
 | Verified order collection | Community and Engineering | Local rehearsal only | Verify QR scanning on a physical Android device and PIN fallback on mobile Safari before enabling. See the [verified collection runbook](runbooks/verified-collection.md). |
 
+| Phase 10 in-app notifications | Engineering and Product | Local verification | Apply the additive inbox migration, then rehearse with synthetic accounts. See the [inbox runbook](runbooks/in-app-notifications.md). |
+
 ## Week 2 handoff
 
 FTA-6–8 can build on authenticated supplier scope. Confirm farmer approval states, targeted offer fields, supplier recruitment status and the open dependencies above with Product and Operations before pilot use.

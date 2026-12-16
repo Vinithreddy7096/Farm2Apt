@@ -11,6 +11,7 @@ from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from notifications.inbox_service import publish_notice
 from campaigns.models import Campaign
 from communities.access import eligible_apartments
 from orders.models import Order
@@ -147,6 +148,8 @@ def _apply_capture(campaign, order, payment, gateway_payment_id=""):
     if eligible:
         from notifications.services import queue_order_update
         queue_order_update(order, "payment_confirmed")
+        publish_notice("payment_confirmed", order, occurrence=f"payment:{payment.pk}",
+                       simulated=payment.provider == PaymentAttempt.Provider.SIMULATED)
     else:
         _late_capture_refund(order, payment)
 
@@ -296,6 +299,8 @@ def _finish_refund(refund, receipt):
     intent.succeeded_at = timezone.now()
     intent.last_error = ""
     intent.save(update_fields=["status", "provider_refund_id", "succeeded_at", "last_error"])
+    publish_notice("refund_confirmed", payment.order, occurrence=f"refund:{intent.pk}",
+                   simulated=payment.provider == PaymentAttempt.Provider.SIMULATED)
 
 
 @transaction.atomic

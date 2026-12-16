@@ -91,6 +91,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 ]
 
+IN_APP_NOTIFICATIONS = os.getenv("IN_APP_NOTIFICATIONS") == "1"
 VERIFIED_COLLECTION = os.getenv("VERIFIED_COLLECTION") == "1"
 COLLECTION_SECRET = os.getenv("COLLECTION_SECRET", "")
 if VERIFIED_COLLECTION and not COLLECTION_SECRET:

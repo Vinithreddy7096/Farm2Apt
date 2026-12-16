@@ -45,6 +45,16 @@ test("real staged checkout survives a lost response and staff cancellation resto
     const terms = { quantity: "4", price_paise: 2500 };
     const purchase = await write(buyer, "staff/purchase-orders/", { offer_id: offer.id, ...terms }, 201);
     await write(buyer, "staff/purchase-orders/" + purchase.id + "/issue/", terms, 200);
+    if (process.env.PHASE10_INBOX === "1") {
+      await farmer.reload();
+      await farmer.getByRole("button", { name: /^Notifications/ }).click();
+      const inbox = farmer.getByRole("dialog", { name: "Notifications" });
+      const notice = inbox.getByRole("listitem").filter({ hasText: `Review purchase order #${purchase.id} from Farm2Apt.` });
+      await expect(notice.getByText("New purchase order")).toBeVisible();
+      await notice.getByRole("button", { name: "Mark as read" }).click();
+      await expect(notice.getByText("Unread", { exact: true })).toHaveCount(0);
+      await inbox.getByRole("button", { name: "Close", exact: true }).click();
+    }
     const receipt = await write(warehouse, "staff/purchase-orders/" + purchase.id + "/receipts/", {
       request_key: randomUUID(), unit: "kg", accepted: "4", rejected: "0", quarantined: "0",
     }, 201);

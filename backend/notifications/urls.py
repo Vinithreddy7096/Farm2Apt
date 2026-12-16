@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from suppliers.access import IsProcurement
 
+from . import inbox_views
 from .models import Notification, NotificationPreference
 
 
@@ -37,6 +38,11 @@ def deliveries(request):
 
 
 urlpatterns = [
+    path("notifications/inbox/", inbox_views.inbox),
+    path("notifications/inbox/summary/", inbox_views.summary),
+    path("notifications/inbox/<int:pk>/read/", inbox_views.read),
+    path("notifications/inbox/read-all/", inbox_views.read_all),
+    path("notifications/inbox/preferences/", inbox_views.preferences),
     path("notifications/preferences/", preferences),
     path("staff/notification-deliveries/", deliveries),
 ]

@@ -62,6 +62,21 @@ jobs:
           curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:5173/api/v1/health/
           cd frontend
           npx playwright test
+      - name: Run enabled notification rehearsal
+        env:
+          IN_APP_NOTIFICATIONS: "1"
+          API_PROXY_TARGET: http://127.0.0.1:8001
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:5174
+          PHASE10_INBOX: "1"
+        run: |
+          (cd backend && exec python manage.py runserver 127.0.0.1:8001 --noreload) &
+          backend_pid=$!
+          (cd frontend && exec npm run dev -- --host 127.0.0.1 --port 5174 --strictPort --bypass-lock) &
+          frontend_pid=$!
+          trap 'kill "$backend_pid" "$frontend_pid" 2>/dev/null || true' EXIT
+          curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:5174/api/v1/health/
+          cd frontend
+          npx playwright test phase4-integration.spec.ts phase10-notifications.spec.ts
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
