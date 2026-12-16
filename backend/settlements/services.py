@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
+from notifications.inbox_service import publish_notice
 from inventory.models import Movement
 from procurement.models import PurchaseOrder
 
@@ -67,6 +68,7 @@ def approve(settlement_id, actor):
         settlement.approved_by = actor
         settlement.status = Settlement.Status.APPROVED
         settlement.save(update_fields=("approved_total_paise", "approved_at", "approved_by", "status"))
+        publish_notice("settlement_approved", settlement)
     return settlement
 
 
@@ -92,4 +94,5 @@ def record_payout(settlement_id, actor, reference, evidence=""):
         if Settlement.objects.filter(payout_reference=reference).exists():
             raise SettlementConflict("This reference belongs to another settlement.") from exc
         raise
+    publish_notice("payout_recorded", settlement)
     return settlement

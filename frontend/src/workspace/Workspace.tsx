@@ -7,6 +7,7 @@ import DriverApp from "../driver/DriverApp";
 import FarmerApp from "../farmer/FarmerApp";
 import { PayoutAccountsReview, SupplierTickets } from "../intake/StaffFarmers";
 import FinanceReconciliation from "../payments/FinanceReconciliation";
+import NotificationCenter from "../notifications/NotificationCenter";
 import ProcurementWorkspace from "../procurement/ProcurementWorkspace";
 import WarehouseWorkspace from "../warehouse/WarehouseWorkspace";
 import PilotDashboard from "../reporting/PilotDashboard";
@@ -101,7 +102,10 @@ export default function Workspace({ identity, busy, onLogout, children }: Worksp
             <Brand />
             {current && <span className="workspace-header-label">{pages[current].label}</span>}
           </div>
-          <button className="workspace-signout" type="button" disabled={busy} onClick={onLogout}>Sign out</button>
+          <div className="workspace-header-actions">
+            {roles.length > 0 && <NotificationCenter identity={identity} onOpenWorkspace={open} />}
+            <button className="workspace-signout" type="button" disabled={busy} onClick={onLogout}>Sign out</button>
+          </div>
         </div>
       </header>
       <div className={multiple ? "workspace-layout workspace-layout--multiple" : "workspace-layout"}>

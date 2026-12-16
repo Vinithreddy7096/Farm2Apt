@@ -19,6 +19,7 @@ services:
     command: python manage.py runserver 0.0.0.0:8000
     environment: &django-local-env
       APP_ENV: development
+      IN_APP_NOTIFICATIONS: ${IN_APP_NOTIFICATIONS:-0}
       VERIFIED_COLLECTION: ${VERIFIED_COLLECTION:-0}
       COLLECTION_SECRET: ${COLLECTION_SECRET:-}
       CHECKOUT_PAUSED: ${CHECKOUT_PAUSED:-0}

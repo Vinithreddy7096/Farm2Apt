@@ -2,6 +2,7 @@ import hashlib
 import json
 import re
 from datetime import timedelta
+from notifications.inbox_service import publish_notice
 from zoneinfo import ZoneInfo
 
 from django.db import connection, transaction
@@ -325,6 +326,7 @@ def join_requests(request):
             pending.save(update_fields=[*details, "updated_at"])
             return Response(JoinRequestData(pending).data)
         created = JoinRequest.objects.create(user=request.user, apartment=apartment, **details)
+        publish_notice("join_request_received", created)
     return Response(JoinRequestData(created).data, status=201)
 
 

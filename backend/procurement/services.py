@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
+from notifications.inbox_service import publish_notice
 from accounts.models import SupplierProfile
 from suppliers.models import SupplyOffer
 
@@ -87,4 +88,5 @@ def issue_order(actor, order_id, quantity, price_paise):
         order.save(update_fields=["status", "issued_at"])
         OrderEvent.objects.create(order=order, actor=actor, action="issued",
                                   before={"status": "draft"}, after={"status": "issued"})
+        publish_notice("purchase_order_issued", order)
     return order

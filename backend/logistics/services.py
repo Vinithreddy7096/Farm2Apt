@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, PermissionDenied
 
+from notifications.inbox_service import publish_notice
 from accounts.models import Apartment, CoordinatorAssignment
 from farmers.uploads import read_upload
 from fulfillment.models import Fulfillment
@@ -53,7 +54,8 @@ def assign_pickup(actor, order_id, driver_id):
         pickup.save(update_fields=["driver", "assigned_by", "assigned_at", "arrived_at"])
     else:
         pickup = FarmPickup.objects.create(order=order, driver=driver, assigned_by=actor, assigned_at=timezone.now())
-    OrderEvent.objects.create(order=order, actor=actor, action="driver_assigned", after={"driver_id": driver.pk})
+    event = OrderEvent.objects.create(order=order, actor=actor, action="driver_assigned", after={"driver_id": driver.pk})
+    publish_notice("pickup_assigned", pickup, occurrence=f"order_event:{event.pk}")
     return pickup
 
 
@@ -106,6 +108,7 @@ def drop_at_hub(driver, order_id):
     pickup.hub_drop_off_at = timezone.now()
     pickup.save(update_fields=["hub_drop_off_at"])
     OrderEvent.objects.create(order=order, actor=driver, action="hub_drop_off")
+    publish_notice("hub_dropoff", pickup)
     return pickup
 
 
@@ -255,12 +258,16 @@ def report_incident(driver, request_key, kind, description, delay_minutes=None, 
         apartment = Apartment.objects.get(pk=apartment_id)
     if order_id:
         pickup = get_object_or_404(FarmPickup, order_id=order_id, driver=driver)
-    incident = DeliveryIncident.objects.create(
-        driver=driver, request_key=request_key, kind=kind, description=description.strip(), delay_minutes=delay_minutes,
-        apartment=apartment, pickup=pickup,
+    incident, created = DeliveryIncident.objects.get_or_create(
+        driver=driver, request_key=request_key,
+        defaults={"kind": kind, "description": description.strip(), "delay_minutes": delay_minutes,
+                  "apartment": apartment, "pickup": pickup},
     )
+    if not created:
+        return incident, False
     for upload in photos:
         attach_photo(driver, "incident", upload, incident=incident)
+    publish_notice("delivery_incident", incident)
     return incident, True
 
 

@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from notifications.inbox_service import publish_notice
 from accounts.models import Apartment, ApartmentMembership
 from communities.models import DeliveryWindow
 from inventory.models import StockLot
@@ -106,7 +107,9 @@ def decide_campaign(campaign_id, actor=None, reason=None):
     for order in campaign.orders.filter(pk__in=active_ids).order_by("pk"):
         if order.pk in cancelled_ids:
             order = cancel_order(order.pk, actor, release_reason)
-        queue_order_update(order, "payment_incomplete" if qualified and order.pk in cancelled_ids else notice)
+        event = "payment_incomplete" if qualified and order.pk in cancelled_ids else notice
+        queue_order_update(order, event)
+        publish_notice(event, order, occurrence=f"order:{order.pk}:campaign:{campaign.pk}")
     return campaign
 
 
@@ -159,4 +162,5 @@ def _cancel_qualified(campaign, actor, reason):
         order = cancel_order(order_id, actor, reason)
         # Notifications are an outbox written in this transaction and delivered after commit.
         queue_order_update(order, "campaign_cancelled")
+        publish_notice("campaign_cancelled", order, occurrence=f"order:{order.pk}:campaign:{campaign.pk}")
     return campaign
